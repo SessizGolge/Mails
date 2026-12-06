@@ -70,3 +70,4 @@ Her degisiklik bu gunluge yazilir (kullanici istegi, unutma).
 [2026-12-07 00:55] NOT      Devam oturumu: proje incelendi. Sema Supabase'e uygulanmis (4 ornek fonksiyon + profiles + letters_legacy dogrulandi). JS dosyalari node --check ile hatasiz. Moduller arasi baglantilar (M.mailbox, M.avatarEl, M.api...) dogrulandi.
 [2026-12-07 00:56] YAPILDI  supabase/tests/smoke.sql calistirildi: anonim maskeleme, tablolara dogrudan erisim yok (letters/profiles), ic fonksiyonlar kapali, anon giris yapmadan mektup atamaz, arkadas olmayana direkt mektup engelli, oran siniri, olaylar -> HEPSI BEKLENEN GIBI. Test veri birakmaz.
 [2026-12-07 01:02] YAPILDI  tools/seed-authors.sh silindi (author sistemi yok); README.md v2'ye gore yeniden yazildi
+[2026-12-07 01:04] YAPILDI  Commit e0d1159 olusturuldu ve GitHub'a push edildi (v2 tamami)
