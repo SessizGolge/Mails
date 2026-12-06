@@ -666,6 +666,7 @@ button.who-chip:hover { transform: translateY(-2px); background: rgba(40, 56, 11
 #compose-panel[data-page="1"] .preview-env { display: block; }
 
 /* ---------- Mektup acilisi: kucuk kagit once zarftan tamamen cikar ---------- */
+.env.open.hold .env-paper { transform: none; }
 .env.open.out .env-paper { transform: translateY(-88%); transition-duration: 0.65s; }
 
 /* ---------- Sayfa ici renk tekerlegi ---------- */

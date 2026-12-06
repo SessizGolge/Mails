@@ -811,12 +811,13 @@
 
     if (st.dead) return;
 
-    // 2) kapak acilir
-    env.classList.add("open");
-    await sleep(520);
+    // 2) kapak acilir (kagit cepte KALIR: kapak tamamen acilmadan kagit yukari cikmaz)
+    env.classList.add("open", "hold");
+    await sleep(560);
     if (st.dead) return;
 
     // 3) kucuk kagit zarfin cebinden tamamen yukari cikar (on yuzun ARKASINDAN, icinden gecmeden)
+    env.classList.remove("hold");
     env.classList.add("out");
     await sleep(680);
     if (st.dead) return;
@@ -872,10 +873,11 @@
     st.env.classList.remove("no-mini");
     st.paper.style.opacity = "0";
 
-    // 3) kagit cebe geri kayar, kapak kapanir
+    // 3) kagit cebe geri kayar, SONRA kapak kapanir
+    st.env.classList.add("hold");
     st.env.classList.remove("out");
     await sleep(680);
-    st.env.classList.remove("open");
+    st.env.classList.remove("open", "hold");
     await sleep(520);
     if (st.dead) return;
 
