@@ -667,3 +667,28 @@ button.who-chip:hover { transform: translateY(-2px); background: rgba(40, 56, 11
 
 /* ---------- Mektup acilisi: kucuk kagit once zarftan tamamen cikar ---------- */
 .env.open.out .env-paper { transform: translateY(-88%); transition-duration: 0.65s; }
+
+/* ---------- Sayfa ici renk tekerlegi ---------- */
+.opt.opt-custom { padding: 0; }
+.wheel-pop {
+  display: grid; justify-items: center; padding: 14px; border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-b); animation: rise 0.3s both;
+}
+.wheel-pop[hidden] { display: none; }
+.wheel { display: grid; gap: 12px; justify-items: center; width: 100%; }
+.wheel-wrap { position: relative; line-height: 0; border-radius: 50%; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); }
+.wheel-wrap canvas { touch-action: none; cursor: crosshair; border-radius: 50%; }
+.wheel-thumb {
+  position: absolute; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none;
+  border: 3px solid #fff; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.wheel-val {
+  -webkit-appearance: none; appearance: none; width: min(100%, 220px); height: 16px; border-radius: 999px;
+  border: 1px solid var(--glass-b); outline: none; cursor: pointer;
+}
+.wheel-val::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: #fff;
+  border: 2px solid rgba(0, 0, 0, 0.45); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.wheel-val::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid rgba(0, 0, 0, 0.45); }
+.wheel-hex { font-weight: 800; font-size: 0.85rem; letter-spacing: 0.08em; opacity: 0.8; }

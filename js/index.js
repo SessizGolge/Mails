@@ -73,6 +73,95 @@
   // mode.to: 'random' | 'friend'; mode.replyTo: cevap verilen mektup (varsa)
   const mode = { to: "random", replyTo: null };
 
+  // ---------- Sayfa ici renk tekerlegi (tarayici popup'i yok): daire = ton + doygunluk, kaydirgac = parlaklik ----------
+  function hsv2hex(h, s, v) {
+    const f = function (n) { const k = (n + h / 60) % 6; return v - v * s * Math.max(Math.min(k, 4 - k, 1), 0); };
+    return "#" + [f(5), f(3), f(1)].map(function (x) { return Math.round(x * 255).toString(16).padStart(2, "0"); }).join("");
+  }
+  function hex2hsv(hex) {
+    const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if (d) {
+      if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+      h = (h * 60 + 360) % 360;
+    }
+    return { h: h, s: mx ? d / mx : 0, v: mx };
+  }
+  function makeWheel(onChange, initHex) {
+    const SIZE = 176, dpr = Math.min(window.devicePixelRatio || 1, 2), PX = Math.round(SIZE * dpr);
+    const root = el("div", "wheel");
+    const wrap = el("div", "wheel-wrap");
+    const cv = document.createElement("canvas");
+    cv.width = PX; cv.height = PX; cv.style.width = SIZE + "px"; cv.style.height = SIZE + "px";
+    cv.setAttribute("aria-label", "Renk tekerleği");
+    const thumb = el("span", "wheel-thumb");
+    wrap.append(cv, thumb);
+    const val = document.createElement("input");
+    val.type = "range"; val.min = "0"; val.max = "100"; val.className = "wheel-val";
+    val.setAttribute("aria-label", "Parlaklık");
+    const label = el("span", "wheel-hex");
+    root.append(wrap, val, label);
+    const st = Object.assign({ h: 0, s: 1, v: 1 }, initHex ? hex2hsv(initHex) : {});
+    const ctx = cv.getContext("2d");
+    let active = false;
+
+    function drawWheel() {
+      const img = ctx.createImageData(PX, PX), R = PX / 2;
+      for (let y = 0; y < PX; y++) for (let x = 0; x < PX; x++) {
+        const dx = x + 0.5 - R, dy = y + 0.5 - R, r = Math.hypot(dx, dy);
+        if (r > R) continue;
+        const hex = hsv2hex((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, r / R, st.v);
+        const i = (y * PX + x) * 4;
+        img.data[i] = parseInt(hex.slice(1, 3), 16); img.data[i + 1] = parseInt(hex.slice(3, 5), 16);
+        img.data[i + 2] = parseInt(hex.slice(5, 7), 16); img.data[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+    function cur() { return hsv2hex(st.h, st.s, st.v); }
+    function paintUI() {
+      const a = st.h * Math.PI / 180, R = SIZE / 2;
+      thumb.style.left = (R + Math.cos(a) * st.s * R) + "px";
+      thumb.style.top = (R + Math.sin(a) * st.s * R) + "px";
+      thumb.style.background = cur();
+      val.value = String(Math.round(st.v * 100));
+      val.style.background = "linear-gradient(90deg,#000," + hsv2hex(st.h, st.s, 1) + ")";
+      label.textContent = cur().toUpperCase();
+    }
+    function pick(e) {
+      const r = cv.getBoundingClientRect(), R = SIZE / 2;
+      const dx = e.clientX - r.left - R, dy = e.clientY - r.top - R;
+      st.s = Math.min(1, Math.hypot(dx, dy) / R);
+      st.h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+      paintUI(); onChange(cur());
+    }
+    cv.addEventListener("pointerdown", function (e) {
+      active = true; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* yok say */ }
+      pick(e); e.preventDefault();
+    });
+    cv.addEventListener("pointermove", function (e) { if (active) pick(e); });
+    cv.addEventListener("pointerup", function () { active = false; });
+    cv.addEventListener("pointercancel", function () { active = false; });
+    val.addEventListener("input", function () {
+      st.v = Number(val.value) / 100; drawWheel(); paintUI(); onChange(cur());
+    });
+    drawWheel(); paintUI();
+    return {
+      root: root, current: cur,
+      set: function (hex) {
+        if (!hex || hex.toLowerCase() === cur()) return;
+        const n = hex2hsv(hex), vChanged = Math.abs(n.v - st.v) > 0.004;
+        st.h = n.h; st.s = n.s; st.v = n.v;
+        if (vChanged) drawWheel();
+        paintUI();
+      }
+    };
+  }
+  function closeWheels() {
+    document.querySelectorAll(".wheel-pop").forEach(function (p) { p.hidden = true; });
+    document.querySelectorAll(".opt-custom").forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
+  }
+
   // customProp: paletten ozel renk saklanan stil alani (pc / ic / ec). Bos degilse hazir renk secimi gecersiz olur.
   function makeGroup(id, prop, keys, decorate, customProp) {
     const box = $("#" + id);
@@ -93,18 +182,27 @@
       box.appendChild(b);
     });
     if (customProp) {
-      const lab = el("label", "opt opt-custom");
-      lab.title = "Paletten renk seç"; lab.setAttribute("aria-label", "Paletten renk seç");
+      const lab = el("button", "opt opt-custom");
+      lab.type = "button";
+      lab.title = "Renk tekerleği"; lab.setAttribute("aria-label", "Renk tekerleği ile renk seç");
+      lab.setAttribute("aria-expanded", "false");
       lab.dataset.custom = "1";
-      const inp = document.createElement("input");
-      inp.type = "color";
-      inp.value = style[customProp] || "#ffffff";
-      inp.addEventListener("input", function () {
-        style[customProp] = inp.value.toLowerCase();
+      const pop = el("div", "wheel-pop");
+      pop.hidden = true;
+      const wheel = makeWheel(function (hex) {
+        style[customProp] = hex;
         syncOptions(); renderPreview();
+      }, style[customProp] || "#e0393e");
+      pop.appendChild(wheel.root);
+      box._wheel = wheel;
+      lab.addEventListener("click", function () {
+        const open = pop.hidden;
+        closeWheels();
+        pop.hidden = !open;
+        lab.setAttribute("aria-expanded", open ? "true" : "false");
       });
-      lab.appendChild(inp);
       box.appendChild(lab);
+      box.parentNode.appendChild(pop);
     }
   }
   function syncOptions() {
@@ -114,7 +212,7 @@
       box.querySelectorAll(".opt").forEach(function (b) {
         if (b.dataset.custom) {
           b.setAttribute("aria-checked", custom ? "true" : "false");
-          if (custom) { b.style.setProperty("--c", custom); b.querySelector("input").value = custom; }
+          if (custom) { b.style.setProperty("--c", custom); if (box._wheel) box._wheel.set(custom); }
           return;
         }
         b.setAttribute("aria-checked", !custom && b.dataset.key === style[prop] ? "true" : "false");
@@ -129,8 +227,9 @@
     }, "pc");
     makeGroup("o-ink", "ink", Object.keys(M.INKS), function (b, k) {
       const I = M.INKS[k];
-      b.classList.add("opt-ink"); b.title = I.label; b.setAttribute("aria-label", I.label);
-      b.style.background = I.color || "conic-gradient(#a3202e,#1f6b3a,#1d3f8f,#241c15,#a3202e)";
+      b.title = I.label; b.setAttribute("aria-label", I.label);
+      if (I.color) { b.classList.add("opt-ink"); b.style.background = I.color; }
+      else { b.classList.add("opt-text"); b.textContent = "Otomatik"; }
     }, "ic");
     makeGroup("o-env", "env", Object.keys(M.ENVS), function (b, k) {
       const E = M.ENVS[k];
@@ -155,6 +254,7 @@
   // ---------- Iki sayfa: Icerik / Tasarim ----------
   let page = 0;
   function setPage(n) {
+    closeWheels();
     page = n === 1 ? 1 : 0;
     $("#compose-form").dataset.page = String(page);
     $("#compose-panel").dataset.page = String(page);
