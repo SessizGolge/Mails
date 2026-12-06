@@ -1,24 +1,18 @@
 // ---------------------------------------------------------------
-// index.js - ana sayfa: mektup yazma + gonderme animasyonu,
-// yazar modu (Google ile giris yapmis yazarlar): mektup kutusu,
-// zarf hover animasyonu, mektup acma animasyonu, canli yeni mektup.
+// index.js - ana ekran (giris yapmis kullanici):
+//   * mektup yazma (arkadasa / rastgele biri / cevap) + gonderme animasyonu
+//   * sekmeli mektup kutusu: Gelen, Rastgele, Giden (+ Arkadaslar sekmesi account.js'de)
+//   * zarf hover animasyonu, mektup acma animasyonu, uzun basip secip silme
+// Gonderenin kimligi tarayiciya gelmez; sunucu "who" alanini maskeler.
 // ---------------------------------------------------------------
 (function () {
   "use strict";
   const M = window.Mails;
   if (!M) return;
-  const C = M.C, sb = M.sb, el = M.el, sleep = M.sleep, anim = M.anim, toast = M.toast;
+  const C = M.C, el = M.el, sleep = M.sleep, anim = M.anim, toast = M.toast;
+  const api = M.api, S = M.state;
   const $ = function (s, r) { return (r || document).querySelector(s); };
   const body = document.body;
-  const store = M.storage();
-
-  // ---------- okunmamis mektup takibi (sadece bu cihazda) ----------
-  const seen = (function () {
-    try { return new Set(JSON.parse(store.getItem("mails_seen") || "[]")); } catch (e) { return new Set(); }
-  })();
-  function saveSeen() {
-    try { store.setItem("mails_seen", JSON.stringify(Array.from(seen).slice(-500))); } catch (e) { /* yok say */ }
-  }
 
   // ---------- Wattpad linkleri ----------
   document.querySelectorAll("[data-wattpad]").forEach(function (a) { a.href = C.WATTPAD_URL || "#"; });
@@ -45,6 +39,8 @@
   // =================================================================
   const style = Object.assign({}, M.DEFAULT_STYLE);
   let composeOpen = false, sending = false;
+  // mode.to: 'random' | 'friend'; mode.replyTo: cevap verilen mektup (varsa)
+  const mode = { to: "random", replyTo: null };
 
   function makeGroup(id, prop, keys, decorate) {
     const box = $("#" + id);
@@ -93,27 +89,86 @@
     syncOptions();
   }
 
+  // Alici bu mektubu kimden gelmis gorecek? (anonim ve arkadas degilse "Anonim")
+  function shownFromName() {
+    const p = S.profile || {};
+    let revealed;
+    if (mode.replyTo) revealed = !!(mode.replyTo.who && mode.replyTo.who.is_friend);
+    else revealed = mode.to === "friend";
+    if (p.anonymous && !revealed) return "Anonim";
+    return p.username || "Ben";
+  }
+
   function renderPreview() {
-    const name = $("#f-name").value.trim(), msg = $("#f-msg").value;
+    const msg = $("#f-msg").value;
     const paper = M.buildPaper({
-      sender_name: name || "Adın",
+      sender_name: shownFromName(),
       message: msg.trim() ? msg : "Mektubun burada görünecek…",
       created_at: new Date().toISOString(),
       style: Object.assign({}, style)
     });
-    if (!name) paper.querySelector(".paper-from").classList.add("ph");
     if (!msg.trim()) paper.querySelector(".paper-body").classList.add("ph");
     const slot = $("#preview-slot");
     slot.textContent = "";
     slot.appendChild(paper);
   }
 
-  function openCompose() {
+  function fillFriends(selectedId) {
+    const sel = $("#f-friend");
+    sel.textContent = "";
+    S.friends.forEach(function (f) {
+      const o = el("option", "", f.username);
+      o.value = f.friend_id;
+      sel.appendChild(o);
+    });
+    if (selectedId) sel.value = selectedId;
+  }
+
+  function updateToNote() {
+    const note = $("#to-note");
+    const p = S.profile || {};
+    if (mode.replyTo) {
+      const n = mode.replyTo.who ? mode.replyTo.who.username : "Anonim";
+      note.textContent = "Cevap gideceği kişi: " + n + ".";
+      return;
+    }
+    if (mode.to === "random") {
+      note.textContent = p.anonymous
+        ? "Mektubun rastgele birine gider. Anonim olduğun için seni tanımaz; cevap verirse yazışabilirsiniz."
+        : "Mektubun rastgele birine gider ve seni kullanıcı adınla görür.";
+    } else if (!S.friends.length) {
+      note.textContent = "Henüz arkadaşın yok. Arkadaşlar sekmesinden profil linkini paylaşabilirsin.";
+    } else {
+      note.textContent = "Arkadaşların seni her zaman gerçek kullanıcı adınla görür.";
+    }
+  }
+
+  function setTo(kind) {
+    mode.to = kind;
+    document.querySelectorAll("#to-seg .seg-btn").forEach(function (b) {
+      b.setAttribute("aria-checked", b.dataset.to === kind ? "true" : "false");
+    });
+    $("#f-friend").hidden = kind !== "friend" || !S.friends.length;
+    updateToNote();
+    renderPreview();
+  }
+
+  // opts: { replyTo: letterView } veya { friendId }
+  function openCompose(opts) {
+    opts = opts || {};
+    mode.replyTo = opts.replyTo || null;
+    const reply = !!mode.replyTo;
+    $("#compose-title").textContent = reply ? "Cevap yaz" : "Bir mektup bırak";
+    $("#to-seg").hidden = reply;
+    $("#to-box legend").textContent = reply ? "Cevap" : "Kime";
+    fillFriends(opts.friendId);
+    if (reply) { $("#f-friend").hidden = true; updateToNote(); }
+    else setTo(opts.friendId ? "friend" : mode.to);
     composeOpen = true;
     $("#compose").classList.add("show");
     body.classList.add("no-scroll");
     renderPreview();
-    setTimeout(function () { $("#f-name").focus({ preventScroll: true }); }, 380);
+    setTimeout(function () { $("#f-msg").focus({ preventScroll: true }); }, 380);
   }
   function closeCompose() {
     if (sending) return;
@@ -197,24 +252,27 @@
   async function onSubmit(e) {
     e.preventDefault();
     if (sending) return;
-    const name = $("#f-name").value.trim(), msg = $("#f-msg").value.trim();
-    if (!name) { shake($("#f-name")); toast("Bir isim yazmalısın.", "err"); return; }
+    const msg = $("#f-msg").value.trim();
     if (!msg) { shake($("#f-msg")); toast("Mektubun boş olamaz.", "err"); return; }
-    let last = 0;
-    try { last = Number(store.getItem("mails_last") || 0); } catch (err) { /* yok say */ }
-    if (Date.now() - last < 15000) { toast("Biraz bekle, az önce bir mektup gönderdin ✉️", "err"); return; }
+    let friendId = null;
+    if (!mode.replyTo && mode.to === "friend") {
+      friendId = $("#f-friend").value || null;
+      if (!friendId) { toast("Önce bir arkadaş seçmelisin.", "err"); return; }
+    }
 
     const letter = {
-      sender_name: name.slice(0, C.MAX_NAME || 40),
+      sender_name: shownFromName(),
       message: msg.slice(0, C.MAX_MESSAGE || 2000),
       created_at: new Date().toISOString(),
       style: Object.assign({}, style)
     };
     const honey = $("#f-hp").value;
+    const replyTo = mode.replyTo, to = mode.to;
     const work = async function () {
       if (honey) return { ok: true, fake: true };
-      if (!sb) return { ok: true, demo: true };
-      const r = await sb.from("letters").insert({ sender_name: letter.sender_name, message: letter.message, style: letter.style });
+      const r = replyTo
+        ? await api.replyLetter(replyTo.id, letter.message, letter.style)
+        : await api.sendLetter(to, friendId, letter.message, letter.style);
       return r.error ? { ok: false, error: r.error } : { ok: true };
     };
 
@@ -225,22 +283,31 @@
 
     if (!res.ok) {
       console.error(res.error);
-      toast("Mektup gönderilemedi, tekrar dene.", "err");
+      toast(api.errText(res.error), "err");
       return;
     }
-    try { store.setItem("mails_last", String(Date.now())); } catch (err) { /* yok say */ }
     $("#f-msg").value = ""; $("#f-count").textContent = "0 / " + (C.MAX_MESSAGE || 2000);
     closeCompose();
     setTimeout(function () { $("#compose-panel").classList.remove("sending"); }, 450);
-    if (res.demo) toast("Demo: Supabase ayarlanmadığı için mektup kaydedilmedi.", "ok");
-    else toast("Mektubun yola çıktı ✨", "ok");
-    if (sb && !res.fake) { setCount(shownCount + 1); setTimeout(refreshCount, 1500); }
+    toast(replyTo ? "Cevabın yola çıktı ✨" : "Mektubun yola çıktı ✨", "ok");
+    if (!res.fake) {
+      if (tab === "out") loadList("out");
+      refreshCounts();
+      setTimeout(refreshCount, 1500);
+    }
   }
 
   // =================================================================
-  //  YAZAR MODU
+  //  MEKTUP KUTUSU
   // =================================================================
-  let letters = [], reader = null, channel = null;
+  const TITLES = { direct: "Gelen mektuplar", random: "Rastgele mektuplar", out: "Giden mektuplar", friends: "Arkadaşlar" };
+  const EMPTY = {
+    direct: ["❄️", "Arkadaşlarından gelen mektuplar burada görünür."],
+    random: ["🎲", "Rastgele eşleşmelerden gelen mektuplar burada görünür."],
+    out: ["✈️", "Gönderdiğin mektuplar burada görünür."]
+  };
+  let tab = "direct";
+  let letters = [], reader = null, listSeq = 0;
 
   // ---------- Secim modu (uzun bas -> coklu sec -> sil) ----------
   let selecting = false, suppressClick = false;
@@ -331,32 +398,40 @@
     });
   }
 
+  function emptyBox(emoji, text) {
+    const b = el("div", "mail-empty");
+    b.appendChild(el("span", "big", emoji));
+    b.appendChild(el("span", "", text));
+    return b;
+  }
+  function showEmpty() {
+    const e = EMPTY[tab] || EMPTY.direct;
+    const grid = $("#letter-grid");
+    grid.textContent = "";
+    grid.appendChild(emptyBox(e[0], e[1]));
+  }
+
   async function deleteSelected() {
     const ids = Array.from(selected);
-    if (!ids.length || !sb) return;
+    if (!ids.length) return;
+    const outbox = tab === "out";
     const ok = await confirmBox(
       ids.length === 1 ? "Mektup silinsin mi?" : ids.length + " mektup silinsin mi?",
-      "Seçilen mektuplar kalıcı olarak silinir. Bu işlem geri alınamaz.",
+      outbox
+        ? "Sadece senin giden kutundan silinir. Karşı tarafa ulaşmış mektup onda kalır."
+        : "Seçilen mektuplar gelen kutundan kalıcı olarak silinir. Bu işlem geri alınamaz.",
       "Sil"
     );
     if (!ok) return;
     $("#sel-del").disabled = true;
-    let r;
-    try { r = await sb.from("letters").delete().in("id", ids).select("id"); }
-    catch (err) { r = { error: err }; }
+    const r = await api.deleteLetters(ids, outbox ? "out" : "in");
     if (r.error) {
       console.error(r.error);
       toast("Silinemedi, tekrar dene.", "err");
       updateSelBar();
       return;
     }
-    const gone = new Set((r.data || []).map(function (x) { return x.id; }));
-    if (gone.size === 0) {
-      toast("Silme yetkisi yok. Supabase'de schema.sql güncel mi?", "err");
-      updateSelBar();
-      return;
-    }
-    // kartlari animasyonla kaldir
+    const gone = new Set(ids);
     const removing = Array.from(document.querySelectorAll("#letter-grid .card")).filter(function (c) { return gone.has(c.dataset.id); });
     await Promise.all(removing.map(function (c) {
       return anim(c, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(0.85)" }], { duration: 260 })
@@ -365,19 +440,9 @@
     letters = letters.filter(function (l) { return !gone.has(l.id); });
     exitSelect();
     $("#mail-total").textContent = String(letters.length);
-    if (!letters.length) {
-      const grid = $("#letter-grid");
-      grid.textContent = "";
-      grid.appendChild(emptyBox("❄️", "Henüz mektup yok. Kar yağmaya devam ediyor…"));
-    }
-    toast(gone.size === ids.length ? gone.size + " mektup silindi" : gone.size + " / " + ids.length + " mektup silinebildi", gone.size === ids.length ? "ok" : "err");
-    refreshCount();
-  }
-
-  function markSeen(id, card) {
-    seen.add(id); saveSeen();
-    const d = card && card.querySelector(".new-dot");
-    if (d) d.remove();
+    if (!letters.length) showEmpty();
+    toast(ids.length + " mektup silindi", "ok");
+    refreshCounts();
   }
 
   function makeCard(letter, i, fresh) {
@@ -390,7 +455,8 @@
     card.setAttribute("aria-pressed", "false");
     card.appendChild(el("span", "sel-check", "✓"));
     card.appendChild(M.buildEnvelope(letter));
-    if (!seen.has(letter.id)) card.appendChild(el("span", "new-dot"));
+    if (letter._tab !== "out" && !letter.read_at) card.appendChild(el("span", "new-dot"));
+    if (letter._tab === "out" && letter.read_at) { const m = el("span", "read-mark", "✓ okundu"); card.appendChild(m); }
     function activate() {
       if (selecting) toggleSelect(letter.id, card);
       else openReader(letter, card);
@@ -406,63 +472,122 @@
     return card;
   }
 
-  function emptyBox(emoji, text) {
-    const b = el("div", "mail-empty");
-    b.appendChild(el("span", "big", emoji));
-    b.appendChild(el("span", "", text));
-    return b;
-  }
-
   function renderLetters() {
     if (selecting) exitSelect();
     const grid = $("#letter-grid");
     grid.textContent = "";
     $("#mail-total").textContent = String(letters.length);
-    if (!letters.length) {
-      grid.appendChild(emptyBox("❄️", "Henüz mektup yok. Kar yağmaya devam ediyor…"));
-      return;
-    }
+    if (!letters.length) { showEmpty(); return; }
     letters.forEach(function (l, i) { grid.appendChild(makeCard(l, i, false)); });
   }
 
-  async function loadLetters() {
+  function toView(x, t) {
+    const name = (x.who && x.who.username) || "Anonim";
+    return Object.assign({}, x, {
+      sender_name: t === "out" ? "→ " + name : name,
+      paper_from: t === "out" ? "Kime: " + name : name,
+      _tab: t
+    });
+  }
+
+  async function loadList(t) {
+    const seq = ++listSeq;
     const grid = $("#letter-grid");
-    grid.textContent = "";
-    grid.appendChild(emptyBox("✉️", "Mektuplar getiriliyor…"));
-    const r = await sb.from("letters")
-      .select("id,sender_name,message,style,created_at")
-      .order("created_at", { ascending: false }).limit(300);
+    if (!letters.length || t !== tab) { grid.textContent = ""; grid.appendChild(emptyBox("✉️", "Mektuplar getiriliyor…")); }
+    const r = t === "out" ? await api.outbox() : await api.inbox(t);
+    if (seq !== listSeq || t !== tab) return;       // arada sekme degisti
     if (r.error) {
       console.error(r.error);
       grid.textContent = "";
       grid.appendChild(emptyBox("⚠️", "Mektuplar alınamadı."));
       return;
     }
-    letters = r.data || [];
+    letters = (r.data || []).map(function (x) { return toView(x, t); });
     renderLetters();
   }
 
-  function subscribe() {
-    try {
-      channel = sb.channel("letters-live").on(
-        "postgres_changes", { event: "INSERT", schema: "public", table: "letters" },
-        function (payload) {
-          const l = payload.new;
-          if (!l || letters.some(function (x) { return x.id === l.id; })) return;
-          letters.unshift(l);
-          const grid = $("#letter-grid");
-          const empty = grid.querySelector(".mail-empty");
-          if (empty) empty.remove();
-          grid.insertBefore(makeCard(l, 0, true), grid.firstChild);
-          $("#mail-total").textContent = String(letters.length);
-          toast("Yeni bir mektup geldi ✉️", "ok");
-          refreshCount();
-        }
-      ).subscribe();
-    } catch (e) { console.warn("realtime kapali", e); }
+  // ---------- Sekmeler ----------
+  function setTab(t) {
+    if (!TITLES[t]) t = "direct";
+    if (selecting) exitSelect();
+    tab = t;
+    document.querySelectorAll("#mailbox .tab").forEach(function (b) {
+      b.setAttribute("aria-selected", b.dataset.tab === t ? "true" : "false");
+    });
+    $("#box-title").textContent = TITLES[t];
+    const isFriends = t === "friends";
+    $("#letter-grid").hidden = isFriends;
+    $("#friends-panel").hidden = !isFriends;
+    $("#mail-total").hidden = isFriends;
+    if (isFriends) {
+      if (M.account) M.account.renderFriends();
+    } else {
+      letters = [];
+      loadList(t);
+    }
+  }
+
+  function setBadges() {
+    const c = S.counts || {};
+    const map = { direct: c.direct || 0, random: c.random || 0, friends: c.requests || 0 };
+    document.querySelectorAll("#mailbox .tab").forEach(function (b) {
+      const n = map[b.dataset.tab] || 0;
+      const badge = b.querySelector(".tab-badge");
+      if (!badge) return;
+      badge.hidden = n <= 0;
+      badge.textContent = n > 99 ? "99+" : String(n);
+    });
+  }
+  async function refreshCounts() {
+    const r = await api.counts();
+    if (r.error || !r.data) return;
+    S.counts = { direct: Number(r.data.direct) || 0, random: Number(r.data.random) || 0, requests: Number(r.data.requests) || 0 };
+    setBadges();
   }
 
   // ---------- Mektup acma: zarf merkeze gelir, kapak acilir, kagit cikar ----------
+  function markOpened(letter, card) {
+    if (letter._tab === "out" || letter.read_at) return;
+    letter.read_at = new Date().toISOString();
+    const d = card && card.querySelector(".new-dot");
+    if (d) d.remove();
+    const k = letter.kind === "random" ? "random" : "direct";
+    S.counts[k] = Math.max(0, (S.counts[k] || 0) - 1);
+    setBadges();
+    api.markRead([letter.id]).then(function (r) { if (r.error) refreshCounts(); });
+  }
+
+  function buildReaderBar(letter) {
+    const bar = el("div", "reader-bar");
+    const who = letter.who || { username: "Anonim", anonymous: true };
+    if (letter._tab === "out") {
+      const chip = el("span", "who-chip static");
+      chip.appendChild(M.avatarEl(who, 34));
+      chip.appendChild(el("span", "", "Kime: " + who.username));
+      bar.appendChild(chip);
+      return bar;
+    }
+    const chip = el("button", "who-chip");
+    chip.type = "button";
+    chip.setAttribute("aria-label", who.username + " profilini aç");
+    chip.appendChild(M.avatarEl(who, 34));
+    chip.appendChild(el("span", "", who.username));
+    chip.addEventListener("click", function () {
+      if (M.account) M.account.showCard(who, { letterId: letter.id });
+    });
+    bar.appendChild(chip);
+    if (letter.kind === "random" || who.is_friend) {
+      const rb = el("button", "btn btn-primary", "↩ Cevap yaz");
+      rb.type = "button";
+      rb.addEventListener("click", async function () {
+        await closeReader();
+        openCompose({ replyTo: letter });
+      });
+      bar.appendChild(rb);
+    }
+    return bar;
+  }
+
   async function openReader(letter, card) {
     if (reader) return;
     const overlay = el("div", "reader");
@@ -477,13 +602,14 @@
     paper.tabIndex = -1;
     const closeBtn = el("button", "reader-close", "✕");
     closeBtn.type = "button"; closeBtn.setAttribute("aria-label", "Kapat");
-    overlay.append(envWrap, paper, closeBtn);
+    const bar = buildReaderBar(letter);
+    overlay.append(envWrap, paper, closeBtn, bar);
     body.appendChild(overlay);
     body.classList.add("no-scroll");
 
-    const st = { overlay: overlay, envWrap: envWrap, env: env, paper: paper, card: card, closing: false, ready: false };
+    const st = { overlay: overlay, envWrap: envWrap, env: env, paper: paper, card: card, bar: bar, closing: false, ready: false };
     reader = st;
-    markSeen(letter.id, card);
+    markOpened(letter, card);
     overlay.addEventListener("pointerdown", function (e) { if (e.target === overlay) closeReader(); });
     closeBtn.addEventListener("click", closeReader);
     requestAnimationFrame(function () { overlay.classList.add("show"); });
@@ -521,6 +647,7 @@
     paper.style.removeProperty("transform");
     paper.style.opacity = "1";
     st.ready = true;
+    bar.classList.add("show");
     if (window.Snow) window.Snow.burst(window.innerWidth / 2, window.innerHeight * 0.3, 14);
   }
 
@@ -528,6 +655,7 @@
     const st = reader;
     if (!st || st.closing || !st.ready) return;
     st.closing = true;
+    st.bar.classList.remove("show");
     await Promise.all([
       anim(st.paper, [
         { opacity: 1, transform: "translate(-50%,-50%)" },
@@ -558,52 +686,36 @@
     if (!composeOpen) body.classList.remove("no-scroll");
   }
 
-  async function enterAuthorMode() {
-    body.classList.replace("is-guest", "is-author");
-    $("#mailbox-btn").hidden = true;
-    $("#logout-btn").hidden = false;
-    $("#mailbox").hidden = false;
-    await loadLetters();
-    subscribe();
-    try {
-      if (letters.length && !store.getItem("mails_hint")) {
-        store.setItem("mails_hint", "1");
-        setTimeout(function () { toast("İpucu: bir mektuba uzun basarak seçebilir ve silebilirsin.", "ok"); }, 1200);
-      }
-    } catch (e) { /* yok say */ }
-  }
-
-  async function initAuth() {
-    if (!sb) return;
-    let session = null;
-    try { session = (await sb.auth.getSession()).data.session; } catch (e) { /* misafir */ }
-    if (!session) return;
-    let ok = false;
-    try { ok = (await sb.rpc("is_author")).data === true; } catch (e) { /* misafir */ }
-    if (ok) await enterAuthorMode();
-    else {
-      try { await sb.auth.signOut(); } catch (e) { /* yok say */ }
-      toast("Bu Google hesabı yazar listesinde değil.", "err");
-    }
+  // Sunucudan canli olay geldi (account.js cagirir)
+  function onEvent(kind) {
+    refreshCounts();
+    if (reader || selecting || sending) return;
+    if ((kind === "letter" && tab === "direct") || (kind === "random_letter" && tab === "random")) loadList(tab);
   }
 
   // =================================================================
   //  BASLAT
   // =================================================================
+  M.mailbox = {
+    setTab: setTab, getTab: function () { return tab; }, reload: function () { if (tab !== "friends") loadList(tab); },
+    refreshCounts: refreshCounts, setBadges: setBadges, onEvent: onEvent,
+    openCompose: openCompose, confirmBox: confirmBox
+  };
+
   buildOptions();
-  $("#write-btn").addEventListener("click", openCompose);
+  $("#write-btn").addEventListener("click", function () { openCompose(); });
   $("#compose-x").addEventListener("click", closeCompose);
   $("#compose").addEventListener("pointerdown", function (e) { if (e.target === this) closeCompose(); });
   $("#compose-form").addEventListener("submit", onSubmit);
-  $("#f-name").addEventListener("input", renderPreview);
-  $("#f-name").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("#f-msg").focus(); } });
+  document.querySelectorAll("#to-seg .seg-btn").forEach(function (b) {
+    b.addEventListener("click", function () { setTo(b.dataset.to); });
+  });
   $("#f-msg").addEventListener("input", function () {
     $("#f-count").textContent = this.value.length + " / " + (C.MAX_MESSAGE || 2000);
     renderPreview();
   });
-  $("#logout-btn").addEventListener("click", async function () {
-    try { await sb.auth.signOut(); } catch (e) { /* yok say */ }
-    window.location.reload();
+  document.querySelectorAll("#mailbox .tab").forEach(function (b) {
+    b.addEventListener("click", function () { setTab(b.dataset.tab); });
   });
   $("#sel-cancel").addEventListener("click", exitSelect);
   $("#sel-all").addEventListener("click", selectAllToggle);
@@ -615,5 +727,4 @@
 
   refreshCount();
   setInterval(refreshCount, 60000);
-  initAuth();
 })();

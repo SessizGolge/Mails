@@ -54,3 +54,19 @@ Asamalar:
 [2026-12-06 10:49] YAPILDI  node --check ile tum JS dosyalari kontrol edildi (hatasiz); seed-authors.sh gecici .env ile test edildi, calisiyor
 [2026-12-06 10:49] NOT      Bekleyen: js/config.js icine Supabase URL/anon key + Wattpad linki, .env MAILS gercek adresler, Google OAuth ayari, GitHub'a push, arkaplan cizimleri
 [2026-12-06 11:55] YAPILDI  mektuplarim.html kaldirildi; giris ana sayfada pencere oldu (adres hep ana sayfa). Giris penceresindeki ok cizgisi kaldirildi, sadece cift ok kaldi. css surumu v=4
+
+---------------------------------------------------------------------
+ V2 - AUTHOR SISTEMI KALDIRILDI: HERKES HESAP ACAR, HERKES MEKTUPLASIR
+---------------------------------------------------------------------
+Plan (kullanici istegi): yazar/author yok; sadece Google girisi; gelen/giden kutusu; rastgele
+eslesme + "Rastgele" sekmesi; profil linkiyle arkadas ekleme (kabul/red/cikarma); profil ayarlari
+(pfp, kullanici adi, instagram/tiktok, Anonim, Bildirimler); arkadaslar arasinda anonimlik yok.
+Her degisiklik bu gunluge yazilir (kullanici istegi, unutma).
+
+[2026-12-07 00:40] YAPILDI  (onceki oturum, kayit eksikti) supabase/schema.sql v2: profiles, friendships, letters(kind direct/random), events; tum erisim security definer RPC ile; v1 letters -> letters_legacy; storage 'avatars' kovasi; eski dosya supabase/old/schema_v1.sql
+[2026-12-07 00:43] YAPILDI  (onceki oturum) index.html + css: sekmeli kutu (Gelen/Rastgele/Giden/Arkadaslar), profil ayarlari penceresi, kullanici adi secimi (onboarding), profil karti
+[2026-12-07 00:46] YAPILDI  (onceki oturum) js/api.js (RPC sarmalayicilari), js/account.js (profil, arkadaslar, ?ekle=KOD linki, canli olay + tarayici bildirimi), js/index.js ve core.js yeniden yazildi
+[2026-12-07 00:47] YAPILDI  (onceki oturum) tools/supabase-sql.mjs: Management API ile SQL calistirir (.env > SUPABASE_ACCESS_TOKEN); supabase/tests/smoke.sql
+[2026-12-07 00:55] NOT      Devam oturumu: proje incelendi. Sema Supabase'e uygulanmis (4 ornek fonksiyon + profiles + letters_legacy dogrulandi). JS dosyalari node --check ile hatasiz. Moduller arasi baglantilar (M.mailbox, M.avatarEl, M.api...) dogrulandi.
+[2026-12-07 00:56] YAPILDI  supabase/tests/smoke.sql calistirildi: anonim maskeleme, tablolara dogrudan erisim yok (letters/profiles), ic fonksiyonlar kapali, anon giris yapmadan mektup atamaz, arkadas olmayana direkt mektup engelli, oran siniri, olaylar -> HEPSI BEKLENEN GIBI. Test veri birakmaz.
+[2026-12-07 01:02] YAPILDI  tools/seed-authors.sh silindi (author sistemi yok); README.md v2'ye gore yeniden yazildi

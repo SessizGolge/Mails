@@ -126,7 +126,7 @@
     p.dataset.border = st.border;
     applyTheme(p, st);
     p.appendChild(el("span", "paper-stamp", st.stamp));
-    p.appendChild(el("h3", "paper-from", letter.sender_name || ""));
+    p.appendChild(el("h3", "paper-from", letter.paper_from || letter.sender_name || ""));
     p.appendChild(el("div", "paper-body", letter.message || ""));
     p.appendChild(el("time", "paper-date", fmtDate(letter.created_at)));
     return p;
@@ -165,6 +165,62 @@
 
   function redirectBase() { return new URL("./", window.location.href).href; }
 
+  // ---------- Profil fotografi / avatar ----------
+  function avatarUrl(path) {
+    if (!path || !C.SUPABASE_URL) return null;
+    return C.SUPABASE_URL.replace(/\/$/, "") + "/storage/v1/object/public/avatars/" +
+      String(path).split("/").map(encodeURIComponent).join("/");
+  }
+  function silhouette() {
+    const ns = "http://www.w3.org/2000/svg";
+    const s = document.createElementNS(ns, "svg");
+    s.setAttribute("viewBox", "0 0 24 24");
+    s.setAttribute("aria-hidden", "true");
+    const c = document.createElementNS(ns, "circle");
+    c.setAttribute("cx", "12"); c.setAttribute("cy", "8.5"); c.setAttribute("r", "4");
+    const p = document.createElementNS(ns, "path");
+    p.setAttribute("d", "M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7");
+    s.appendChild(c); s.appendChild(p);
+    return s;
+  }
+  function hueOf(name) {
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+    return h;
+  }
+  function fillAvatarFallback(a, who) {
+    a.textContent = "";
+    if (!who || who.anonymous) { a.classList.add("anon"); a.appendChild(silhouette()); return; }
+    const name = who.username || "?";
+    a.textContent = name.charAt(0).toUpperCase();
+    a.style.background = "hsl(" + hueOf(name) + " 50% 42%)";
+  }
+  // who: {username, avatar_path, anonymous}. Anonimse varsayilan silüet gosterilir.
+  function avatarEl(who, size) {
+    const a = el("span", "avatar");
+    if (size) a.style.setProperty("--sz", size + "px");
+    const url = who && !who.anonymous ? avatarUrl(who.avatar_path) : null;
+    if (url) {
+      const img = document.createElement("img");
+      img.alt = ""; img.decoding = "async"; img.referrerPolicy = "no-referrer";
+      img.addEventListener("error", function () { img.remove(); fillAvatarFallback(a, who); });
+      img.src = url;
+      a.appendChild(img);
+    } else {
+      fillAvatarFallback(a, who);
+    }
+    return a;
+  }
+
+  // Sosyal hesap linkleri: sadece dogrulanmis kullanici adindan, sabit alan adiyla uretilir.
+  const HANDLE_RE = /^[A-Za-z0-9._]{1,30}$/;
+  function socialLink(kind, handle) {
+    if (!handle || !HANDLE_RE.test(handle)) return null;
+    if (kind === "instagram") return "https://www.instagram.com/" + handle + "/";
+    if (kind === "tiktok") return "https://www.tiktok.com/@" + handle;
+    return null;
+  }
+
   function safeStorage() {
     try { return window.localStorage; } catch (e) { return null; }
   }
@@ -175,6 +231,8 @@
     DEFAULT_STYLE: DEFAULT_STYLE, normStyle: normStyle,
     el: el, fmtDate: fmtDate, fmtShort: fmtShort, sleep: sleep, anim: anim, toast: toast,
     buildPaper: buildPaper, buildEnvelope: buildEnvelope,
-    fetchCount: fetchCount, redirectBase: redirectBase, storage: safeStorage
+    fetchCount: fetchCount, redirectBase: redirectBase, storage: safeStorage,
+    avatarUrl: avatarUrl, avatarEl: avatarEl, socialLink: socialLink, HANDLE_RE: HANDLE_RE,
+    state: { session: null, uid: null, profile: null, friends: [], counts: { direct: 0, random: 0, requests: 0 } }
   };
 })();

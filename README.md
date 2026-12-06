@@ -1,47 +1,48 @@
 # Yılbaşı Mektupları (Mails)
 
-GitHub Pages + Supabase ile çalışan anonim yılbaşı mektup sitesi.
+GitHub Pages + Supabase ile çalışan mektuplaşma sitesi. Herkes Google ile hesap açar,
+arkadaşlarına ya da rastgele biriyle eşleşerek mektup yazar.
 
-## Kurulum (sırayla)
+## Özellikler
+- Sadece Google girişi; ilk girişte kullanıcı adı seçilir.
+- **Gelen / Rastgele / Giden / Arkadaşlar** sekmeleri.
+- **Rastgele mektup:** gönderdiğin mektup rastgele birinin "Rastgele" sekmesine düşer; cevap yazılabilir,
+  profil fotoğrafına dokunup arkadaşlık isteği gönderilebilir.
+- **Arkadaşlık:** profil linki (`?ekle=KOD`) ile ya da mektuptan istek; kabul / reddet / çıkar.
+  Arkadaşlar arasında anonimlik yoktur.
+- **Profil ayarları:** fotoğraf, kullanıcı adı, Instagram/TikTok, **Anonim** (arkadaş olmayanlara anonim görünür),
+  **Bildirimler** (varsayılan kapalı).
+- Mektup stilleri: kağıt, mürekkep, yazı tipi, mühür, çerçeve.
 
-### 1) Supabase (PersonalMails projesi)
-1. Dashboard → **SQL Editor** → New query → `supabase/schema.sql` içeriğini yapıştır → **Run**.
-2. **Project Settings → API**: `Project URL` ve `anon public` anahtarını kopyala → `js/config.js` içindeki
-   `SUPABASE_URL` ve `SUPABASE_ANON_KEY` alanlarına yaz. (anon key herkese açık olabilir, veriyi RLS korur.
-   `service_role` anahtarını ASLA `js/` içine koyma.)
+## Kurulum
 
-### 2) Yazar e-postaları (.env > MAILS)
-1. `.env` dosyasında `MAILS=` satırını yazarların Google adresleriyle değiştir (virgülle ayır).
-2. Termux'ta proje klasöründe: `bash tools/seed-authors.sh`
-   - `supabase/seed_authors.sql` üretir → SQL Editor'de çalıştırabilirsin.
-   - `.env` içine `SUPABASE_URL` ve `SUPABASE_SERVICE_KEY` de yazarsan adresleri doğrudan Supabase'e kaydeder.
+### 1) Supabase
+1. SQL Editor'e `supabase/schema.sql` içeriğini yapıştırıp çalıştır (tekrar çalıştırmak güvenli),
+   ya da Termux'ta: `node tools/supabase-sql.mjs` (`.env` içinde `SUPABASE_ACCESS_TOKEN=sbp_...` gerekir).
+2. `js/config.js` içine `SUPABASE_URL` ve `SUPABASE_ANON_KEY` (publishable) yaz. `service_role` anahtarını ASLA koyma.
+3. Test: `node tools/supabase-sql.mjs supabase/tests/smoke.sql` → sonunda bilerek hata verip her şeyi geri alır,
+   sonuçlar hata mesajındaki `SMOKE_RESULT` içinde görünür.
 
-### 3) Google ile giriş
-1. Google Cloud Console → APIs & Services → Credentials → **OAuth client ID** (Web application).
-   - Authorized redirect URI: `https://<PROJE-REF>.supabase.co/auth/v1/callback`
-2. Supabase → **Authentication → Providers → Google** → aç, Client ID ve Secret'ı yapıştır.
-3. Supabase → **Authentication → URL Configuration**:
-   - Site URL: `https://<github-kullanici>.github.io/Mails/`
-   - Redirect URLs: aynı adres + test için `http://localhost:8000/`
+### 2) Google ile giriş
+1. Google Cloud Console → OAuth client ID (Web). Redirect URI: `https://<PROJE-REF>.supabase.co/auth/v1/callback`
+2. Supabase → Authentication → Providers → Google → Client ID/Secret.
+3. Authentication → URL Configuration: Site URL `https://sessizgolge.github.io/Mails/`, aynı adres Redirect URLs'e de eklenir.
 
-### 4) GitHub Pages
-```
-cd /storage/emulated/0/GithubProjects/Mails
-git init && git add . && git commit -m "ilk surum"
-git branch -M main
-git remote add origin https://github.com/<kullanici>/Mails.git
-git push -u origin main
-```
+### 3) GitHub Pages
 Repo → Settings → Pages → Source: `main` / `(root)`.
 
-### 5) Arkaplan (çizimler)
-`assets/bg-mobile.jpg` (9:16) ve `assets/bg-desktop.jpg` (16:9) dosyalarını koy; site otomatik kullanır.
-Dosyalar yokken kodla çizilen gece manzarası görünür.
+### 4) Arkaplan (çizimler)
+`assets/bg-mobile.jpg` (9:16) ve `assets/bg-desktop.jpg` (16:9). Yokken kodla çizilen gece manzarası görünür.
 
-## Güvenlik özeti
-- Herkes mektup **yazabilir**, sadece `authors` tablosundaki Google hesapları **okuyabilir** (RLS).
-- `.env` ve `supabase/seed_authors.sql` `.gitignore` içinde, GitHub'a gitmez.
-- Mektup stilleri sadece izinli seçeneklerle çizilir, metinler `textContent` ile yazılır.
+## Gizlilik / güvenlik
+- `letters`, `profiles`, `friendships` tablolarına tarayıcı doğrudan erişemez; her şey `security definer` RPC'lerden geçer.
+  Anonim göndericinin gerçek kimliği tarayıcıya hiç gönderilmez (`_who()` maskeler).
+- Oran sınırı: 10 dakikada 8 mektup, günde 20 rastgele mektup.
+- `.env` git'e girmez. Erişim token'ını iş bitince sil.
+- Metinler `textContent` ile yazılır; CSP açıktır.
 
 ## Yerelde test
-`python3 -m http.server 8000` → tarayıcıda `http://localhost:8000/`
+`python3 -m http.server 8000` → `http://localhost:8000/`
+
+## Günlük
+Yapılan her değişiklik `PROGRESS.txt` dosyasına yazılır.

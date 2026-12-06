@@ -10,7 +10,8 @@
   if (!M) return;
   const sb = M.sb;
   const modal = document.getElementById("login");
-  const openBtn = document.getElementById("mailbox-btn");
+  const openers = Array.from(document.querySelectorAll("#mailbox-btn, [data-login-open]"));
+  const openBtn = openers[0];
   const closeBtn = document.getElementById("login-close");
   const btn = document.getElementById("google-btn");
   const label = document.getElementById("google-label");
@@ -32,7 +33,9 @@
     openBtn.focus({ preventScroll: true });
   }
 
-  openBtn.addEventListener("click", open);
+  openers.forEach(function (b) { b.addEventListener("click", open); });
+  M.openLogin = open;
+  M.closeLogin = close;
   closeBtn.addEventListener("click", close);
   modal.addEventListener("pointerdown", function (e) { if (e.target === modal) close(); });
   document.addEventListener("keydown", function (e) {
