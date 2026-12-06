@@ -7,7 +7,7 @@ import webpush from "npm:web-push@3.6.7";
 const SUPA = Deno.env.get("SUPABASE_URL")!;
 const KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const SECRET = Deno.env.get("PUSH_SHARED_SECRET") ?? "";
-const KINDS = ["letter", "random_letter", "friend_request", "friend_accept"];
+const KINDS = ["letter", "random_letter", "friend_request", "friend_accept", "test"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 webpush.setVapidDetails(
@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
       await webpush.sendNotification(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
         JSON.stringify({ kind: body.kind }),
-        { TTL: 60 * 60 * 24, urgency: "normal" },
+        { TTL: 60 * 60 * 24, urgency: "high" },
       );
       sent++;
     } catch (e) {

@@ -7,8 +7,6 @@ window.APP_CONFIG = {
   SUPABASE_URL: "https://zzuogshxkzbttfslrvgt.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_NQlRqV3Ubn5WJptIFacbPw_EpkOtU6V",
 
-  // Wattpad hikayesinin linki
-  WATTPAD_URL: "https://www.wattpad.com/",
 
   // Cizimler bitince bu iki dosyayi assets/ icine koy.
   // Dosya yoksa kodla cizilen gece manzarasi kullanilir.

@@ -82,6 +82,7 @@
     savePush: function (endpoint, p256dh, auth) {
       return rpc("save_push_subscription", { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth });
     },
+    testPush: function () { return rpc("test_push"); },
     removePush: function (endpoint) { return rpc("remove_push_subscription", { p_endpoint: endpoint }); }
   };
 })();

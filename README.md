@@ -28,7 +28,7 @@ arkadaşlarına ya da rastgele biriyle eşleşerek mektup yazar.
 - Kurulum / güncelleme: `node tools/push-setup.mjs` (secret'ları yazar, `push` Edge Function'ını deploy eder, `push_config`'i doldurur).
 - Akış: mektup/istek olayı `events`'e düşer → tetikleyici (pg_net) Edge Function'ı çağırır → cihazlara şifreli push gider.
   Bildirimde kimlik bilgisi yoktur; sadece "yeni mektup / rastgele mektup / arkadaşlık isteği" metni gösterilir.
-- Test: `node tools/supabase-sql.mjs supabase/tests/push.sql`
+- Test: `node tools/supabase-sql.mjs supabase/tests/push.sql` (ayrıca `counter.sql`: canlı sayaç). Profil ayarlarında "Test bildirimi gönder" düğmesi de var.
 - iPhone: Safari'de siteyi **Ana Ekrana ekle** yapıp oradan açmak gerekir (iOS 16.4+).
 
 ### 2) Google ile giriş

@@ -14,9 +14,6 @@
   const $ = function (s, r) { return (r || document).querySelector(s); };
   const body = document.body;
 
-  // ---------- Wattpad linkleri ----------
-  document.querySelectorAll("[data-wattpad]").forEach(function (a) { a.href = C.WATTPAD_URL || "#"; });
-
   // ---------- Sayac: "N kisi mektup yazdi" ----------
   let shownCount = 0;
   function setCount(n) {
@@ -33,6 +30,17 @@
     const n = await M.fetchCount();
     if (typeof n === "number") setCount(n);
   }
+  // Canli sayac: veritabani yeni yazar oldukca herkese acik "stats" kanalina sayiyi yayinlar.
+  (function watchCount() {
+    if (!M.sb) return;
+    try {
+      M.sb.channel("stats").on("broadcast", { event: "count" }, function (m) {
+        const n = m && m.payload && m.payload.count;
+        if (typeof n === "number") setCount(n);
+      }).subscribe();
+    } catch (e) { /* canli sayac kapali, periyodik yenileme yeterli */ }
+    setInterval(function () { if (!document.hidden) refreshCount(); }, 60000);
+  })();
 
   // =================================================================
   //  MEKTUP YAZMA

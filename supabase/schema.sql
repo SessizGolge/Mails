@@ -682,3 +682,48 @@ revoke all on function public.save_push_subscription(text, text, text) from publ
 revoke all on function public.remove_push_subscription(text) from public, anon, authenticated;
 grant execute on function public.save_push_subscription(text, text, text) to authenticated;
 grant execute on function public.remove_push_subscription(text) to authenticated;
+
+
+-- ---------- 12) TEST BILDIRIMI ----------
+alter table public.events drop constraint if exists events_kind_check;
+alter table public.events add constraint events_kind_check
+  check (kind in ('letter', 'random_letter', 'friend_request', 'friend_accept', 'test'));
+
+create or replace function public.test_push()
+returns boolean language plpgsql security definer set search_path = public as $$
+declare u uuid := public._me();
+begin
+  if exists (select 1 from public.events where user_id = u and kind = 'test' and created_at > now() - interval '30 seconds') then
+    raise exception 'rate_limit';
+  end if;
+  perform public._push_event(u, 'test');
+  return true;
+end $$;
+revoke all on function public.test_push() from public, anon, authenticated;
+grant execute on function public.test_push() to authenticated;
+
+-- ---------- 13) CANLI SAYAC ("N kisi mektup yazdi") ----------
+-- Yeni bir kisi ilk mektubunu atinca (ya da biri tum mektuplarini silince) herkese acik
+-- 'stats' kanalina sadece sayi yayinlanir. Kimlik bilgisi yok.
+create or replace function public._letters_count_broadcast()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if exists (select 1 from public.letters where sender_id = new.sender_id and id <> new.id) then return new; end if;
+  else
+    if exists (select 1 from public.letters where sender_id = old.sender_id) then return old; end if;
+  end if;
+  perform realtime.send(
+    jsonb_build_object('count', (select count(distinct sender_id) from public.letters)),
+    'count', 'stats', false);
+  return coalesce(new, old);
+exception when others then
+  return coalesce(new, old);
+end $$;
+revoke all on function public._letters_count_broadcast() from public, anon, authenticated;
+drop trigger if exists letters_count_ins_trg on public.letters;
+create trigger letters_count_ins_trg after insert on public.letters
+  for each row execute function public._letters_count_broadcast();
+drop trigger if exists letters_count_del_trg on public.letters;
+create trigger letters_count_del_trg after delete on public.letters
+  for each row execute function public._letters_count_broadcast();

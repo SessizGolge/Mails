@@ -394,6 +394,7 @@
     $("#pf-tt").value = me.tiktok || "";
     $("#pf-anon").checked = !!me.anonymous;
     $("#pf-notif").checked = !!me.notifications && "Notification" in window && Notification.permission === "granted";
+    $("#pf-test").hidden = !me.notifications;
     renderPfAvatar();
     openModal($("#profile"));
   }
@@ -559,7 +560,8 @@
     letter: ["Yeni bir mektubun var ✉️", "Arkadaşından bir mektup geldi."],
     random_letter: ["Rastgele bir mektup geldi 🎲", "Gelen kutunun Rastgele bölümüne bak."],
     friend_request: ["Yeni arkadaşlık isteği 👋", "Arkadaşlar sekmesinden cevaplayabilirsin."],
-    friend_accept: ["Arkadaşlık kabul edildi 🎉", "Artık birbirinize mektup yazabilirsiniz."]
+    friend_accept: ["Arkadaşlık kabul edildi 🎉", "Artık birbirinize mektup yazabilirsiniz."],
+    test: ["Bildirimler çalışıyor 🔔", "Site kapalıyken de böyle haber alacaksın."]
   };
 
   function systemNotify(kind) {
@@ -615,6 +617,18 @@
   });
   $("#pf-name").addEventListener("input", function () { if (!avatarPreview) renderPfAvatar(); });
   $("#pf-notif").addEventListener("change", onNotifToggle);
+  $("#pf-test").addEventListener("click", async function () {
+    const b = this;
+    b.disabled = true;
+    const ok = await enablePush();
+    if (!ok) { toast("Bu cihazda bildirim kurulamadı. Tarayıcı bildirim iznini kontrol et.", "err"); b.disabled = false; return; }
+    toast("5 saniye içinde gelecek. Siteyi hemen kapat ya da arka plana at.", "ok");
+    setTimeout(async function () {
+      const r = await api.testPush();
+      if (r.error) toast(api.errText(r.error), "err");
+      b.disabled = false;
+    }, 5000);
+  });
   $("#pcard-x").addEventListener("click", function () { closeBack($("#pcard")); });
   $("#pcard").addEventListener("pointerdown", function (e) { if (e.target === this) closeBack($("#pcard")); });
   document.addEventListener("keydown", function (e) {
