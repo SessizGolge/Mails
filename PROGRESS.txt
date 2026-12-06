@@ -11,14 +11,13 @@ Hedef: GitHub Pages (statik) + Supabase (Auth + Postgres + Realtime)
 
 Dosya yapisi:
   index.html            Ana sayfa (mektup yazma + yazar paneli)
-  mektuplarim.html      Yazarlar icin Google giris sayfasi
   css/style.css         Tum stiller (zarf, kagit, modal, animasyonlar)
   js/config.js          Supabase URL/anon key, wattpad linki, arkaplan yollari
   js/core.js            Ortak: supabase client, kagit/zarf olusturucu, yardimcilar
   js/snow.js            Kar yagisi efekti (canvas) + kivilcim efekti
   js/background.js      Arkaplan: resim varsa resim, yoksa kodla cizilen gece manzarasi
   js/index.js           Ana sayfa mantigi (yazma, gonderme animasyonu, okuma animasyonu)
-  js/login.js           Google ile giris
+  js/login.js           Google ile giris penceresi (ana sayfada, ayri sayfa yok)
   supabase/schema.sql   Tablolar + RLS + fonksiyonlar (SQL Editor'e yapistirilir)
   tools/seed-authors.sh .env icindeki MAILS= adreslerini Supabase'e yazar
   .env                  MAILS=... (git'e GIRMEZ)
@@ -54,3 +53,4 @@ Asamalar:
 [2026-12-06 10:48] YAPILDI  README.md (kurulum adimlari)
 [2026-12-06 10:49] YAPILDI  node --check ile tum JS dosyalari kontrol edildi (hatasiz); seed-authors.sh gecici .env ile test edildi, calisiyor
 [2026-12-06 10:49] NOT      Bekleyen: js/config.js icine Supabase URL/anon key + Wattpad linki, .env MAILS gercek adresler, Google OAuth ayari, GitHub'a push, arkaplan cizimleri
+[2026-12-06 11:55] YAPILDI  mektuplarim.html kaldirildi; giris ana sayfada pencere oldu (adres hep ana sayfa). Giris penceresindeki ok cizgisi kaldirildi, sadece cift ok kaldi. css surumu v=4

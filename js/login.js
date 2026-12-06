@@ -1,25 +1,43 @@
 // ---------------------------------------------------------------
-// login.js - yazarlar icin "Google ile giris yap".
-// Giris sonrasi ana sayfaya donulur; orada authors tablosuna gore
-// yazar modu acilir (yazar degilse otomatik cikis yapilir).
+// login.js - yazarlar icin "Google ile giris yap" penceresi.
+// Ayri sayfa yok: adres hep ana sayfa kalir, giris bir pencerede acilir.
+// Giris sonrasi ana sayfaya donulur; index.js authors tablosuna gore
+// yazar modunu acar (yazar degilse otomatik cikis yapar).
 // ---------------------------------------------------------------
 (function () {
   "use strict";
   const M = window.Mails;
   if (!M) return;
   const sb = M.sb;
+  const modal = document.getElementById("login");
+  const openBtn = document.getElementById("mailbox-btn");
+  const closeBtn = document.getElementById("login-close");
   const btn = document.getElementById("google-btn");
   const label = document.getElementById("google-label");
+  if (!modal || !openBtn || !btn) return;
 
-  async function alreadyAuthor() {
-    if (!sb) return;
-    try {
-      const s = (await sb.auth.getSession()).data.session;
-      if (!s) return;
-      const ok = (await sb.rpc("is_author")).data === true;
-      if (ok) window.location.replace(M.redirectBase());
-    } catch (e) { /* giris yapmamis */ }
+  let closeTimer = 0;
+
+  function open() {
+    clearTimeout(closeTimer);
+    modal.hidden = false;
+    requestAnimationFrame(function () { modal.classList.add("show"); });
+    btn.focus({ preventScroll: true });
   }
+
+  function close() {
+    modal.classList.remove("show");
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(function () { modal.hidden = true; }, 220);
+    openBtn.focus({ preventScroll: true });
+  }
+
+  openBtn.addEventListener("click", open);
+  closeBtn.addEventListener("click", close);
+  modal.addEventListener("pointerdown", function (e) { if (e.target === modal) close(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !modal.hidden) close();
+  });
 
   btn.addEventListener("click", async function () {
     if (!sb) {
@@ -39,6 +57,4 @@
       label.textContent = "Google ile giriş yap";
     }
   });
-
-  alreadyAuthor();
 })();

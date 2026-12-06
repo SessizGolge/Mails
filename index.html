@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Dancing+Script:wght@500;700&family=Lora:wght@400;600&family=Nunito:wght@400;600;800&family=Patrick+Hand&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="stylesheet" href="css/style.css?v=4">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E✉️%3C/text%3E%3C/svg%3E">
 </head>
 <body class="is-guest">
@@ -25,9 +25,9 @@
 
       <div class="topbar-right">
         <!-- Misafir: sadece mektup ikonlu buton -->
-        <a id="mailbox-btn" class="icon-btn pulse" href="mektuplarim.html" aria-label="Mektuplarım" title="Mektuplarım">
+        <button id="mailbox-btn" class="icon-btn pulse" type="button" aria-label="Mektuplarım" title="Mektuplarım">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6.5L20.5 7"/></svg>
-        </a>
+        </button>
         <!-- Yazar: çıkış -->
         <button id="logout-btn" class="icon-btn" type="button" aria-label="Çıkış yap" title="Çıkış yap" hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 8l4 4-4 4"/><path d="M20 12H9"/></svg>
@@ -107,11 +107,38 @@
     </div>
   </div>
 
+  <!-- Yazar girişi: ayrı sayfa yok, adres hep ana sayfa kalır -->
+  <div id="login" class="confirm-back" role="dialog" aria-modal="true" aria-label="Yazar girişi" hidden>
+    <section class="login-card">
+      <span class="env-icon" aria-hidden="true">✉️</span>
+      <p style="margin-top:10px">Eğer sadece bir kullanıcıysan bu pencereyi kapatabilirsin. Eğer yazar sen isen de aşağıdan google hesabın ile giriş yapabilirsin</p>
+
+      <div class="arrow" aria-hidden="true">
+        <svg class="chev c1" width="30" height="30" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg>
+        <svg class="chev c2" width="30" height="30" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg>
+      </div>
+
+      <button id="google-btn" class="btn-google" type="button">
+        <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+        <span id="google-label">Google ile giriş yap</span>
+      </button>
+
+      <br>
+      <button id="login-close" class="back-link" type="button">← Ana sayfaya dön</button>
+    </section>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
   <script src="js/config.js"></script>
   <script src="js/core.js"></script>
   <script src="js/snow.js"></script>
   <script src="js/background.js"></script>
   <script src="js/index.js"></script>
+  <script src="js/login.js"></script>
 </body>
 </html>
