@@ -11,7 +11,7 @@ arkadaşlarına ya da rastgele biriyle eşleşerek mektup yazar.
 - **Arkadaşlık:** profil linki (`?ekle=KOD`) ile ya da mektuptan istek; kabul / reddet / çıkar.
   Arkadaşlar arasında anonimlik yoktur.
 - **Profil ayarları:** fotoğraf, kullanıcı adı, Instagram/TikTok, **Anonim** (arkadaş olmayanlara anonim görünür),
-  **Bildirimler** (varsayılan kapalı).
+  **Bildirimler** (varsayılan kapalı; açıkken site kapalıyken bile Web Push ile gelir).
 - Mektup stilleri: kağıt, mürekkep, yazı tipi, mühür, çerçeve.
 
 ## Kurulum
@@ -22,6 +22,14 @@ arkadaşlarına ya da rastgele biriyle eşleşerek mektup yazar.
 2. `js/config.js` içine `SUPABASE_URL` ve `SUPABASE_ANON_KEY` (publishable) yaz. `service_role` anahtarını ASLA koyma.
 3. Test: `node tools/supabase-sql.mjs supabase/tests/smoke.sql` → sonunda bilerek hata verip her şeyi geri alır,
    sonuçlar hata mesajındaki `SMOKE_RESULT` içinde görünür.
+
+### 1b) Bildirimler (Web Push)
+- `.env` içinde `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `PUSH_SHARED_SECRET` olmalı; public anahtar `js/config.js` içinde de durur.
+- Kurulum / güncelleme: `node tools/push-setup.mjs` (secret'ları yazar, `push` Edge Function'ını deploy eder, `push_config`'i doldurur).
+- Akış: mektup/istek olayı `events`'e düşer → tetikleyici (pg_net) Edge Function'ı çağırır → cihazlara şifreli push gider.
+  Bildirimde kimlik bilgisi yoktur; sadece "yeni mektup / rastgele mektup / arkadaşlık isteği" metni gösterilir.
+- Test: `node tools/supabase-sql.mjs supabase/tests/push.sql`
+- iPhone: Safari'de siteyi **Ana Ekrana ekle** yapıp oradan açmak gerekir (iOS 16.4+).
 
 ### 2) Google ile giriş
 1. Google Cloud Console → OAuth client ID (Web). Redirect URI: `https://<PROJE-REF>.supabase.co/auth/v1/callback`

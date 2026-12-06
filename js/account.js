@@ -75,10 +75,12 @@
       }
     } catch (e) { /* yok say */ }
     handlePendingAdd();
+    if (profile.notifications) enablePush();   // cihaz kaydini tazele
   }
 
   async function init() {
     if (!sb) return;
+    swReg();
     // ?ekle=KOD : arkadaslik linki. Giris gerekebilir, bu yuzden kodu saklayip adresi temizle.
     try {
       const u = new URL(window.location.href);
@@ -434,11 +436,61 @@
     } catch (e) { toast("Fotoğraf okunamadı.", "err"); }
   }
 
+  // =================================================================
+  //  WEB PUSH (site kapaliyken bildirim)
+  // =================================================================
+  function pushSupported() {
+    return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  }
+  function b64ToU8(b64) {
+    const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+    const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function b64url(buf) {
+    let s = "";
+    new Uint8Array(buf).forEach(function (b) { s += String.fromCharCode(b); });
+    return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  async function swReg() {
+    if (!("serviceWorker" in navigator)) return null;
+    try { return await navigator.serviceWorker.register("sw.js"); } catch (e) { return null; }
+  }
+  // Tarayicida abone ol ve aboneligi sunucuya kaydet.
+  async function enablePush() {
+    const key = (window.APP_CONFIG || {}).VAPID_PUBLIC_KEY;
+    if (!pushSupported() || !key || Notification.permission !== "granted") return false;
+    try {
+      const reg = await swReg();
+      if (!reg) return false;
+      await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(key) });
+      const j = sub.toJSON ? sub.toJSON() : {};
+      const k = j.keys || { p256dh: b64url(sub.getKey("p256dh")), auth: b64url(sub.getKey("auth")) };
+      const r = await api.savePush(sub.endpoint, k.p256dh, k.auth);
+      if (r.error) { console.warn(r.error); return false; }
+      S.pushOn = true;
+      return true;
+    } catch (e) { console.warn("push abonelik", e); return false; }
+  }
+  async function disablePush() {
+    S.pushOn = false;
+    if (!pushSupported()) return;
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = reg && await reg.pushManager.getSubscription();
+      if (sub) { const ep = sub.endpoint; await sub.unsubscribe(); api.removePush(ep); }
+    } catch (e) { /* yok say */ }
+  }
+
   async function onNotifToggle() {
     if (!this.checked) return;
-    if (!("Notification" in window)) {
+    if (!pushSupported()) {
       this.checked = false;
-      toast("Tarayıcın site bildirimlerini desteklemiyor.", "err");
+      toast("Bu tarayıcı kapalıyken bildirimi desteklemiyor. iPhone'da siteyi önce Ana Ekrana ekle.", "err");
       return;
     }
     let perm = Notification.permission;
@@ -491,7 +543,13 @@
     if (old && old !== r.data.avatar_path) sb.storage.from("avatars").remove([old]).catch(function () {});
     setProfileButton();
     closeProfile();
-    toast("Profilin kaydedildi ✨", "ok");
+    if (r.data.notifications) {
+      const ok = await enablePush();
+      toast(ok ? "Profilin kaydedildi, bildirimler açık ✨" : "Profil kaydedildi ama bildirim kurulamadı.", ok ? "ok" : "err");
+    } else {
+      disablePush();
+      toast("Profilin kaydedildi ✨", "ok");
+    }
   }
 
   // =================================================================
@@ -506,7 +564,7 @@
 
   function systemNotify(kind) {
     const t = EVENT_TEXT[kind];
-    if (!t || !S.profile || !S.profile.notifications) return;
+    if (!t || !S.profile || !S.profile.notifications || S.pushOn) return;
     if (!("Notification" in window) || Notification.permission !== "granted" || !document.hidden) return;
     try {
       const n = new Notification(t[0], { body: t[1], tag: "mails-" + kind });

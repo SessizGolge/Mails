@@ -582,3 +582,103 @@ end $$;
 
 revoke all on function public.letter_writer_count() from public, anon, authenticated;
 grant execute on function public.letter_writer_count() to anon, authenticated;
+
+
+-- ---------- 11) WEB PUSH (site kapaliyken bildirim) ----------
+-- Akis: events'e satir eklenir -> tetikleyici (pg_net) 'push' Edge Function'ini cagirir
+-- -> fonksiyon kullanicinin abonelik(ler)ine sifreli push yollar. Icerikte kimlik bilgisi YOK.
+create extension if not exists pg_net with schema extensions;
+
+create table if not exists public.push_subscriptions (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  endpoint   text not null unique check (char_length(endpoint) <= 800 and endpoint like 'https://%'),
+  p256dh     text not null check (char_length(p256dh) <= 200),
+  auth       text not null check (char_length(auth) <= 100),
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subs_user_idx on public.push_subscriptions (user_id);
+alter table public.push_subscriptions enable row level security;
+revoke all on public.push_subscriptions from anon, authenticated;
+grant all on public.push_subscriptions to service_role;
+grant usage, select on sequence public.push_subscriptions_id_seq to service_role;
+
+-- Fonksiyon adresi + ortak sir burada tutulur (tools/push-setup.mjs doldurur). Kimse okuyamaz.
+create table if not exists public.push_config (
+  key   text primary key,
+  value text not null
+);
+alter table public.push_config enable row level security;
+revoke all on public.push_config from anon, authenticated;
+
+create or replace function public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare u uuid := public._me();
+begin
+  if p_endpoint is null or p_endpoint not like 'https://%' or char_length(p_endpoint) > 800
+     or coalesce(char_length(p_p256dh), 0) not between 1 and 200
+     or coalesce(char_length(p_auth), 0) not between 1 and 100 then
+    raise exception 'invalid_subscription';
+  end if;
+  insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
+    values (u, p_endpoint, p_p256dh, p_auth)
+  on conflict (endpoint) do update
+    set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth;
+  -- kullanici basina en fazla 5 cihaz
+  delete from public.push_subscriptions
+    where user_id = u and id not in (
+      select id from public.push_subscriptions where user_id = u order by created_at desc, id desc limit 5);
+  return true;
+end $$;
+
+create or replace function public.remove_push_subscription(p_endpoint text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare u uuid := public._me();
+begin
+  delete from public.push_subscriptions where user_id = u and endpoint = p_endpoint;
+  return found;
+end $$;
+
+-- Bildirim kapatilinca tum cihaz kayitlari silinsin
+create or replace function public._profile_push_cleanup()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if not new.notifications then
+    delete from public.push_subscriptions where user_id = new.id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists profile_push_cleanup_trg on public.profiles;
+create trigger profile_push_cleanup_trg after update of notifications on public.profiles
+  for each row execute function public._profile_push_cleanup();
+
+-- events INSERT -> Edge Function. Hata olsa bile mektup/istek gonderimi ASLA bozulmaz.
+create or replace function public._events_push()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare url text; sec text;
+begin
+  if not exists (select 1 from public.profiles where id = new.user_id and notifications)
+     or not exists (select 1 from public.push_subscriptions where user_id = new.user_id) then
+    return new;
+  end if;
+  select value into url from public.push_config where key = 'url';
+  select value into sec from public.push_config where key = 'secret';
+  if url is null or sec is null then return new; end if;
+  perform net.http_post(
+    url := url,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', sec),
+    body := jsonb_build_object('user_id', new.user_id, 'kind', new.kind));
+  return new;
+exception when others then
+  return new;
+end $$;
+drop trigger if exists events_push_trg on public.events;
+create trigger events_push_trg after insert on public.events
+  for each row execute function public._events_push();
+
+revoke all on function public._profile_push_cleanup() from public, anon, authenticated;
+revoke all on function public._events_push() from public, anon, authenticated;
+revoke all on function public.save_push_subscription(text, text, text) from public, anon, authenticated;
+revoke all on function public.remove_push_subscription(text) from public, anon, authenticated;
+grant execute on function public.save_push_subscription(text, text, text) to authenticated;
+grant execute on function public.remove_push_subscription(text) to authenticated;

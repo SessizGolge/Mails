@@ -27,6 +27,7 @@
     not_found: "Bulunamadı ya da artık geçerli değil.",
     self: "Kendine arkadaşlık isteği gönderemezsin.",
     too_many_requests: "Çok fazla bekleyen isteğin var.",
+    invalid_subscription: "Bildirim kaydı geçersiz.",
     no_backend: "Supabase ayarları yapılmamış (js/config.js)."
   };
 
@@ -77,6 +78,10 @@
     outbox: function () { return rpc("outbox", { p_limit: 200 }); },
     markRead: function (ids) { return rpc("mark_read", { p_ids: ids }); },
     deleteLetters: function (ids, box) { return rpc("delete_letters", { p_ids: ids, p_box: box }); },
-    counts: function () { return rpc("my_counts"); }
+    counts: function () { return rpc("my_counts"); },
+    savePush: function (endpoint, p256dh, auth) {
+      return rpc("save_push_subscription", { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth });
+    },
+    removePush: function (endpoint) { return rpc("remove_push_subscription", { p_endpoint: endpoint }); }
   };
 })();

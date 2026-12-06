@@ -15,6 +15,9 @@ window.APP_CONFIG = {
   BG_MOBILE: "assets/bg-mobile.jpg",   // 9:16
   BG_DESKTOP: "assets/bg-desktop.jpg", // 16:9
 
+  // Web Push (acik anahtar herkese acik olabilir; ozel anahtar sadece Supabase secret'inda)
+  VAPID_PUBLIC_KEY: "BDNYNofu7fHwMRC9zc_-VoIiBg83e521QzbBCm6nL64edT4MnsNdx2kXZCXRAhG6O-2rmPvpEB4mIRUgiEpuq2c",
+
   MAX_NAME: 40,
   MAX_MESSAGE: 2000
 };

@@ -71,3 +71,14 @@ Her degisiklik bu gunluge yazilir (kullanici istegi, unutma).
 [2026-12-07 00:56] YAPILDI  supabase/tests/smoke.sql calistirildi: anonim maskeleme, tablolara dogrudan erisim yok (letters/profiles), ic fonksiyonlar kapali, anon giris yapmadan mektup atamaz, arkadas olmayana direkt mektup engelli, oran siniri, olaylar -> HEPSI BEKLENEN GIBI. Test veri birakmaz.
 [2026-12-07 01:02] YAPILDI  tools/seed-authors.sh silindi (author sistemi yok); README.md v2'ye gore yeniden yazildi
 [2026-12-07 01:04] YAPILDI  Commit e0d1159 olusturuldu ve GitHub'a push edildi (v2 tamami)
+
+---------------------------------------------------------------------
+ WEB PUSH (site kapaliyken bildirim)
+---------------------------------------------------------------------
+[2026-12-07 01:08] PLAN     sw.js (service worker) + push_subscriptions tablosu + Edge Function 'push' (web-push, VAPID) + events INSERT icin Database Webhook/trigger (pg_net). Anahtarlar (VAPID private) sadece Supabase secret'inda, repoda yok. Bildirim metni kimlik icermez.
+[2026-12-07 01:10] YAPILDI  VAPID anahtarlari uretildi (.env'de; private anahtar repoda YOK). js/config.js'e sadece public anahtar eklendi
+[2026-12-07 01:14] YAPILDI  supabase/schema.sql bolum 11: push_subscriptions, push_config, save/remove_push_subscription RPC, kullanici basina max 5 cihaz, bildirim kapatinca kayitlar silinir, events INSERT tetikleyicisi (pg_net; hata verse bile mektup akisini bozmaz). Supabase'e uygulandi
+[2026-12-07 01:15] YAPILDI  supabase/functions/push/index.ts (web-push, x-push-secret ile korunur) + tools/push-setup.mjs; secret'lar yazildi, fonksiyon deploy edildi
+[2026-12-07 01:17] YAPILDI  sw.js (push + tiklayinca siteyi ac), manifest.webmanifest, assets/icon.svg; account.js: SW kaydi, bildirim acilinca abonelik, kapatinca abonelik silme, acilista kayit tazeleme; api.js: savePush/removePush
+[2026-12-07 01:19] YAPILDI  Test: supabase/tests/push.sql (5 cihaz siniri, tetikleyici hatasiz, tablolara dogrudan erisim yok, kapatinca temizlik) -> OK. Edge Function: sirsiz/yanlis sir 403, kotu govde 400, gecerli istek 200
+[2026-12-07 01:20] NOT      Gercek cihazda uctan uca test kullanicida: Profil > Bildirimler ac > izin ver > siteyi kapat > baska hesaptan mektup at. iPhone'da once Ana Ekrana ekle
