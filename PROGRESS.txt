@@ -1,0 +1,56 @@
+=====================================================================
+ MAILS - Yilbasi Anonim Mektup Sitesi  |  PLAN VE ILERLEME GUNLUGU
+=====================================================================
+Her degisiklikten once ne yapilacagi, sonra ne yapildigi buraya yazilir.
+Format: [YYYY-MM-DD HH:MM] (PLAN | YAPILDI | NOT) aciklama
+
+---------------------------------------------------------------------
+ GENEL PLAN
+---------------------------------------------------------------------
+Hedef: GitHub Pages (statik) + Supabase (Auth + Postgres + Realtime)
+
+Dosya yapisi:
+  index.html            Ana sayfa (mektup yazma + yazar paneli)
+  mektuplarim.html      Yazarlar icin Google giris sayfasi
+  css/style.css         Tum stiller (zarf, kagit, modal, animasyonlar)
+  js/config.js          Supabase URL/anon key, wattpad linki, arkaplan yollari
+  js/core.js            Ortak: supabase client, kagit/zarf olusturucu, yardimcilar
+  js/snow.js            Kar yagisi efekti (canvas) + kivilcim efekti
+  js/background.js      Arkaplan: resim varsa resim, yoksa kodla cizilen gece manzarasi
+  js/index.js           Ana sayfa mantigi (yazma, gonderme animasyonu, okuma animasyonu)
+  js/login.js           Google ile giris
+  supabase/schema.sql   Tablolar + RLS + fonksiyonlar (SQL Editor'e yapistirilir)
+  tools/seed-authors.sh .env icindeki MAILS= adreslerini Supabase'e yazar
+  .env                  MAILS=... (git'e GIRMEZ)
+  assets/               cizimlerden sonra bg-mobile.jpg (9:16), bg-desktop.jpg (16:9)
+
+Guvenlik karari:
+  - Statik sitede .env okunamaz; bu yuzden yazar e-postalari 'authors' tablosuna
+    seed-authors.sh ile yazilir, kontrol veritabaninda (RLS) yapilir.
+  - Mektuplari SADECE authors tablosundaki Google hesaplari okuyabilir.
+  - Herkes mektup YAZABILIR (insert), kimse baskasinin mektubunu OKUYAMAZ.
+
+Asamalar:
+  1. Klasor + gunluk dosyasi
+  2. Supabase SQL + seed script + .env
+  3. Arkaplan + kar efekti
+  4. Ana sayfa + stiller + zarf/kagit bilesenleri
+  5. Mektup yazma modali + gonderme animasyonu
+  6. Giris sayfasi + yazar modu + mektup okuma animasyonu + realtime
+  7. README (kurulum adimlari)
+
+---------------------------------------------------------------------
+ GUNLUK
+---------------------------------------------------------------------
+[2026-12-06 10:43] YAPILDI  Klasorler olusturuldu: /storage/emulated/0/GithubProjects/Mails (css, js, supabase, tools, assets)
+[2026-12-06 10:43] YAPILDI  PROGRESS.txt olusturuldu
+[2026-12-06 10:44] YAPILDI  supabase/schema.sql: authors + letters tablolari, RLS (herkes yazar, sadece yazarlar okur), is_author(), letter_writer_count(), realtime
+[2026-12-06 10:45] YAPILDI  tools/seed-authors.sh + .env + .gitignore (MAILS -> authors tablosu; SQL uretir, anahtar varsa dogrudan Supabase'e yazar)
+[2026-12-06 10:46] YAPILDI  js/config.js, js/core.js (zarf/kagit olusturucu, 6 kagit, 5 murekkep, 4 yazi tipi, 8 muhur, 4 cerceve)
+[2026-12-06 10:46] YAPILDI  js/snow.js (kar + kivilcim), js/background.js (resim varsa resim, yoksa kodla gece manzarasi)
+[2026-12-06 10:47] YAPILDI  css/style.css (zarf hover/acilma, kagit, modal, gonderme sahnesi, mobil uyum)
+[2026-12-06 10:47] YAPILDI  index.html + js/index.js (yazma modali, canli onizleme, gonderme animasyonu, yazar modu, mektup acma animasyonu, realtime)
+[2026-12-06 10:48] YAPILDI  mektuplarim.html + js/login.js (Google ile giris)
+[2026-12-06 10:48] YAPILDI  README.md (kurulum adimlari)
+[2026-12-06 10:49] YAPILDI  node --check ile tum JS dosyalari kontrol edildi (hatasiz); seed-authors.sh gecici .env ile test edildi, calisiyor
+[2026-12-06 10:49] NOT      Bekleyen: js/config.js icine Supabase URL/anon key + Wattpad linki, .env MAILS gercek adresler, Google OAuth ayari, GitHub'a push, arkaplan cizimleri

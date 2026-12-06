@@ -1,0 +1,5 @@
+# Gizli / kisisel dosyalar GitHub'a gitmesin
+.env
+supabase/seed_authors.sql
+*.log
+.DS_Store

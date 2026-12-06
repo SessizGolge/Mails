@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://zzuogshxkzbttfslrvgt.supabase.co wss://zzuogshxkzbttfslrvgt.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Yılbaşı Mektupları</title>
+  <meta name="description" content="Bir isim seç, anonim bir mektup bırak.">
+  <meta name="theme-color" content="#0b1538">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Dancing+Script:wght@500;700&family=Lora:wght@400;600&family=Nunito:wght@400;600;800&family=Patrick+Hand&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E✉️%3C/text%3E%3C/svg%3E">
+</head>
+<body class="is-guest">
+
+  <div id="bg"><canvas id="bg-canvas"></canvas></div>
+  <canvas id="snow" aria-hidden="true"></canvas>
+
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="./"><span class="flake">❄</span><span>Mektuplar</span></a>
+
+      <div class="topbar-right">
+        <!-- Misafir: sadece mektup ikonlu buton -->
+        <a id="mailbox-btn" class="icon-btn pulse" href="mektuplarim.html" aria-label="Mektuplarım" title="Mektuplarım">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6.5L20.5 7"/></svg>
+        </a>
+        <!-- Yazar: çıkış -->
+        <button id="logout-btn" class="icon-btn" type="button" aria-label="Çıkış yap" title="Çıkış yap" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 8l4 4-4 4"/><path d="M20 12H9"/></svg>
+        </button>
+      </div>
+
+      <!-- Telefon: wattpad + kişi sayısı header'da -->
+      <div class="hdr-chips mob-only">
+        <a class="chip" data-wattpad target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V5.5"/></svg>
+          Wattpad
+        </a>
+        <span class="chip"><span data-count>0</span> kişi mektup yazdı</span>
+      </div>
+    </header>
+
+    <div class="layout">
+      <section class="side" id="side">
+        <p class="eyebrow rise" style="--d:100">❄ yılbaşı özel ❄</p>
+        <h1 class="hero-title rise" style="--d:220">Yılbaşı<br>Mektupları</h1>
+        <p class="hero-sub rise" style="--d:360">Bir isim seç, içinden geleni yaz. Mektubun karların altından geçip iki yabancıya ulaşsın.</p>
+        <div class="actions rise" style="--d:500">
+          <button id="write-btn" class="btn btn-primary btn-lg" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+            Mektup yaz
+          </button>
+          <a class="btn desk-only" data-wattpad target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V5.5"/></svg>
+            Hikayeyi Wattpad'de oku
+          </a>
+        </div>
+        <p class="count-line desk-only rise" style="--d:640"><b data-count>0</b> kişi mektup yazdı</p>
+      </section>
+
+      <!-- Yazar modu: sağda kaydırılabilir mektup kutusu -->
+      <section id="mailbox" class="mailbox" aria-label="Gelen mektuplar" hidden>
+        <div class="mailbox-head">
+          <h2>Gelen mektuplar</h2>
+          <span id="mail-total" class="pill">0</span>
+        </div>
+        <div id="letter-grid" class="mailbox-scroll"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Mektup yazma penceresi -->
+  <div id="compose" class="modal" role="dialog" aria-modal="true" aria-labelledby="compose-title">
+    <div class="modal-panel" id="compose-panel">
+      <button class="modal-x" id="compose-x" type="button" aria-label="Kapat">✕</button>
+      <h2 class="modal-title" id="compose-title">Bir mektup bırak</h2>
+      <div class="compose">
+        <div class="compose-preview"><div id="preview-slot"></div></div>
+        <form id="compose-form" class="compose-form" autocomplete="off" novalidate>
+          <label>Adın
+            <input id="f-name" class="field" type="text" maxlength="40" placeholder="Hangi isimle yazıyorsun?" required>
+          </label>
+          <label>Mektubun
+            <textarea id="f-msg" class="field" maxlength="2000" placeholder="Bir yabancıya söylemek istediklerin…" required></textarea>
+            <small id="f-count">0 / 2000</small>
+          </label>
+          <input class="hp" id="f-hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <fieldset><legend>Kağıt</legend><div class="opts" id="o-paper" role="radiogroup" aria-label="Kağıt rengi"></div></fieldset>
+          <fieldset><legend>Mürekkep</legend><div class="opts" id="o-ink" role="radiogroup" aria-label="Yazı rengi"></div></fieldset>
+          <fieldset><legend>Yazı tipi</legend><div class="opts" id="o-font" role="radiogroup" aria-label="Yazı tipi"></div></fieldset>
+          <fieldset><legend>Mühür</legend><div class="opts" id="o-stamp" role="radiogroup" aria-label="Mühür"></div></fieldset>
+          <fieldset><legend>Çerçeve</legend><div class="opts" id="o-border" role="radiogroup" aria-label="Çerçeve"></div></fieldset>
+          <button id="send-btn" class="btn btn-primary btn-lg" type="submit">Mektubu gönder ✈</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
+  <script src="js/config.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/snow.js"></script>
+  <script src="js/background.js"></script>
+  <script src="js/index.js"></script>
+</body>
+</html>
