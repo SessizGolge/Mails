@@ -371,8 +371,27 @@ textarea.field { resize: vertical; min-height: 140px; line-height: 1.5; }
 }
 .login-card .env-icon { font-size: 3rem; display: inline-block; animation: float 3s ease-in-out infinite; }
 .login-card p { margin: 0 0 14px; font-size: 1.04rem; }
-.login-card .arrow { font-size: 2rem; line-height: 1; margin: 6px 0 14px; color: var(--gold); animation: bounce 1.4s ease-in-out infinite; }
-.arrow-bar { display: block; width: 2px; height: 22px; margin: 0 auto 2px; background: var(--gold); border-radius: 2px; }
+.login-card .arrow { display: flex; flex-direction: column; align-items: center; margin: 4px 0 14px; color: var(--gold); }
+.arrow-line {
+  display: block; width: 2px; height: 26px; border-radius: 2px; margin-bottom: 2px;
+  background: linear-gradient(to bottom, transparent, var(--gold));
+  filter: drop-shadow(0 0 6px rgba(255, 207, 92, 0.6));
+}
+.chev {
+  width: 30px; height: 30px; margin-top: -12px; fill: none; stroke: currentColor;
+  stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 0 6px rgba(255, 207, 92, 0.55));
+  animation: chevflow 1.8s ease-in-out infinite;
+}
+.chev.c2 { animation-delay: 0.3s; }
+@keyframes chevflow {
+  0%   { opacity: 0;    transform: translateY(-5px); }
+  45%  { opacity: 1; }
+  100% { opacity: 0;    transform: translateY(7px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chev { animation: none; opacity: 1; }
+}
 .btn-google {
   display: inline-flex; align-items: center; gap: 12px; padding: 14px 24px; border-radius: 999px; border: 0;
   background: #fff; color: #202124; font-weight: 800; font-size: 1.02rem; cursor: pointer; position: relative; overflow: hidden;
