@@ -111,9 +111,11 @@ revoke all on public.letters from anon, authenticated;
 create table if not exists public.events (
   id         bigint generated always as identity primary key,
   user_id    uuid not null references public.profiles (id) on delete cascade,
-  kind       text not null check (kind in ('letter', 'random_letter', 'friend_request', 'friend_accept')),
+  kind       text not null check (kind in ('letter', 'random_letter', 'friend_request', 'friend_accept', 'letter_deleted')),
+  ref        uuid[],
   created_at timestamptz not null default now()
 );
+alter table public.events add column if not exists ref uuid[];
 create index if not exists events_user_idx on public.events (user_id, created_at desc);
 alter table public.events enable row level security;
 revoke all on public.events from anon, authenticated;
@@ -188,6 +190,14 @@ returns void language plpgsql security definer set search_path = public as $$
 begin
   delete from public.events where user_id = p_user and created_at < now() - interval '2 days';
   insert into public.events (user_id, kind) values (p_user, p_kind);
+end $$;
+
+-- Silinen mektup kimlikleriyle birlikte olay (aliciya canli bildirim; push GITMEZ)
+create or replace function public._push_event_ref(p_user uuid, p_kind text, p_ref uuid[])
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.events where user_id = p_user and created_at < now() - interval '2 days';
+  insert into public.events (user_id, kind, ref) values (p_user, p_kind, p_ref);
 end $$;
 
 create or replace function public._check_msg(p_message text, p_style jsonb)
@@ -499,20 +509,29 @@ begin
   return n;
 end $$;
 
--- Sadece kendi kutunden siler; karsi tarafin kopyasi durur. Iki taraf da silerse satir kalkar.
+-- Gelen kutusundan silme sadece senin kopyani gizler (gonderenin giden kutusunda kalir).
+-- Giden kutusundan silme mektubu ALICIDAN DA siler; alici canli olarak haberdar edilir.
 create or replace function public.delete_letters(p_ids uuid[], p_box text)
 returns integer language plpgsql security definer set search_path = public as $$
-declare u uuid := public._me(); n integer;
+declare u uuid := public._me(); n integer; r record;
 begin
   if p_box = 'in' then
     update public.letters set deleted_by_recipient = true where id = any(p_ids) and recipient_id = u;
+    get diagnostics n = row_count;
+    delete from public.letters where id = any(p_ids) and deleted_by_sender and deleted_by_recipient;
   elsif p_box = 'out' then
-    update public.letters set deleted_by_sender = true where id = any(p_ids) and sender_id = u;
+    for r in
+      select recipient_id, array_agg(id) as ids from public.letters
+      where id = any(p_ids) and sender_id = u
+      group by recipient_id
+    loop
+      perform public._push_event_ref(r.recipient_id, 'letter_deleted', r.ids);
+    end loop;
+    delete from public.letters where id = any(p_ids) and sender_id = u;
+    get diagnostics n = row_count;
   else
     raise exception 'invalid_box';
   end if;
-  get diagnostics n = row_count;
-  delete from public.letters where id = any(p_ids) and deleted_by_sender and deleted_by_recipient;
   return n;
 end $$;
 
@@ -657,6 +676,7 @@ create or replace function public._events_push()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare url text; sec text;
 begin
+  if new.kind = 'letter_deleted' then return new; end if;
   if not exists (select 1 from public.profiles where id = new.user_id and notifications)
      or not exists (select 1 from public.push_subscriptions where user_id = new.user_id) then
     return new;
@@ -687,7 +707,7 @@ grant execute on function public.remove_push_subscription(text) to authenticated
 -- ---------- 12) TEST BILDIRIMI ----------
 alter table public.events drop constraint if exists events_kind_check;
 alter table public.events add constraint events_kind_check
-  check (kind in ('letter', 'random_letter', 'friend_request', 'friend_accept', 'test'));
+  check (kind in ('letter', 'random_letter', 'friend_request', 'friend_accept', 'test', 'letter_deleted'));
 
 create or replace function public.test_push()
 returns boolean language plpgsql security definer set search_path = public as $$

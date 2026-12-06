@@ -31,16 +31,39 @@
     if (typeof n === "number") setCount(n);
   }
   // Canli sayac: veritabani yeni yazar oldukca herkese acik "stats" kanalina sayiyi yayinlar.
-  (function watchCount() {
+  // Telefonlarda sekme arka plana inince baglanti kopabilir; bu yuzden kanal durumu izlenir,
+  // sayfa tekrar gorunur/odakli/cevrimici oldugunda sayi yeniden cekilir ve kanal yeniden kurulur.
+  let statsCh = null, statsTimer = 0;
+  function watchCount() {
     if (!M.sb) return;
     try {
-      M.sb.channel("stats").on("broadcast", { event: "count" }, function (m) {
+      if (statsCh) { const old = statsCh; statsCh = null; M.sb.removeChannel(old); }
+      const ch = M.sb.channel("stats");
+      statsCh = ch;
+      ch.on("broadcast", { event: "count" }, function (m) {
         const n = m && m.payload && m.payload.count;
         if (typeof n === "number") setCount(n);
-      }).subscribe();
+      }).subscribe(function (status) {
+        if (ch !== statsCh) return;                 // eski kanalin durumu: yok say
+        if (status === "SUBSCRIBED") refreshCount();
+        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          clearTimeout(statsTimer);
+          statsTimer = setTimeout(function () { if (!document.hidden) watchCount(); }, 4000);
+        }
+      });
     } catch (e) { /* canli sayac kapali, periyodik yenileme yeterli */ }
-    setInterval(function () { if (!document.hidden) refreshCount(); }, 60000);
-  })();
+  }
+  function wakeCount() {
+    if (document.hidden) return;
+    refreshCount();
+    if (!statsCh || statsCh.state !== "joined") watchCount();
+  }
+  watchCount();
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) wakeCount(); });
+  window.addEventListener("focus", wakeCount);
+  window.addEventListener("pageshow", wakeCount);
+  window.addEventListener("online", wakeCount);
+  setInterval(function () { if (!document.hidden) refreshCount(); }, 20000);
 
   // =================================================================
   //  MEKTUP YAZMA
@@ -50,9 +73,11 @@
   // mode.to: 'random' | 'friend'; mode.replyTo: cevap verilen mektup (varsa)
   const mode = { to: "random", replyTo: null };
 
-  function makeGroup(id, prop, keys, decorate) {
+  // customProp: paletten ozel renk saklanan stil alani (pc / ic / ec). Bos degilse hazir renk secimi gecersiz olur.
+  function makeGroup(id, prop, keys, decorate, customProp) {
     const box = $("#" + id);
     box.dataset.prop = prop;
+    if (customProp) box.dataset.custom = customProp;
     box.textContent = "";
     keys.forEach(function (k) {
       const b = el("button", "opt");
@@ -60,15 +85,39 @@
       b.setAttribute("role", "radio");
       b.dataset.key = k;
       decorate(b, k);
-      b.addEventListener("click", function () { style[prop] = k; syncOptions(); renderPreview(); });
+      b.addEventListener("click", function () {
+        style[prop] = k;
+        if (customProp) style[customProp] = "";
+        syncOptions(); renderPreview();
+      });
       box.appendChild(b);
     });
+    if (customProp) {
+      const lab = el("label", "opt opt-custom");
+      lab.title = "Paletten renk seç"; lab.setAttribute("aria-label", "Paletten renk seç");
+      lab.dataset.custom = "1";
+      const inp = document.createElement("input");
+      inp.type = "color";
+      inp.value = style[customProp] || "#ffffff";
+      inp.addEventListener("input", function () {
+        style[customProp] = inp.value.toLowerCase();
+        syncOptions(); renderPreview();
+      });
+      lab.appendChild(inp);
+      box.appendChild(lab);
+    }
   }
   function syncOptions() {
     document.querySelectorAll(".opts[data-prop]").forEach(function (box) {
-      const prop = box.dataset.prop;
+      const prop = box.dataset.prop, cp = box.dataset.custom;
+      const custom = cp ? style[cp] : "";
       box.querySelectorAll(".opt").forEach(function (b) {
-        b.setAttribute("aria-checked", b.dataset.key === style[prop] ? "true" : "false");
+        if (b.dataset.custom) {
+          b.setAttribute("aria-checked", custom ? "true" : "false");
+          if (custom) { b.style.setProperty("--c", custom); b.querySelector("input").value = custom; }
+          return;
+        }
+        b.setAttribute("aria-checked", !custom && b.dataset.key === style[prop] ? "true" : "false");
       });
     });
   }
@@ -77,12 +126,18 @@
       const P = M.PAPERS[k];
       b.classList.add("opt-paper"); b.title = P.label; b.setAttribute("aria-label", P.label);
       b.style.background = "linear-gradient(135deg," + P.paper + "," + P.paper2 + ")";
-    });
+    }, "pc");
     makeGroup("o-ink", "ink", Object.keys(M.INKS), function (b, k) {
       const I = M.INKS[k];
       b.classList.add("opt-ink"); b.title = I.label; b.setAttribute("aria-label", I.label);
       b.style.background = I.color || "conic-gradient(#a3202e,#1f6b3a,#1d3f8f,#241c15,#a3202e)";
-    });
+    }, "ic");
+    makeGroup("o-env", "env", Object.keys(M.ENVS), function (b, k) {
+      const E = M.ENVS[k];
+      b.title = E.label; b.setAttribute("aria-label", "Zarf: " + E.label);
+      if (E.color) { b.classList.add("opt-env"); b.style.background = "linear-gradient(135deg," + M.mix(E.color, "#ffffff", 0.2) + "," + E.color + ")"; }
+      else { b.classList.add("opt-text"); b.textContent = "Kağıda uyumlu"; }
+    }, "ec");
     makeGroup("o-font", "font", Object.keys(M.FONTS), function (b, k) {
       const F = M.FONTS[k];
       b.classList.add("opt-font"); b.title = F.label; b.setAttribute("aria-label", F.label);
@@ -95,6 +150,21 @@
       b.classList.add("opt-text"); b.textContent = M.BORDERS[k];
     });
     syncOptions();
+  }
+
+  // ---------- Iki sayfa: Icerik / Tasarim ----------
+  let page = 0;
+  function setPage(n) {
+    page = n === 1 ? 1 : 0;
+    $("#compose-form").dataset.page = String(page);
+    $("#compose-panel").dataset.page = String(page);
+    $("#page-tabs").dataset.page = String(page);
+    [0, 1].forEach(function (i) {
+      const pg = $("#pg-" + i), on = i === page;
+      $("#pt-" + i).setAttribute("aria-selected", on ? "true" : "false");
+      pg.setAttribute("aria-hidden", on ? "false" : "true");
+      if (on) pg.removeAttribute("inert"); else pg.setAttribute("inert", "");
+    });
   }
 
   // Alici bu mektubu kimden gelmis gorecek? (anonim ve arkadas degilse "Anonim")
@@ -119,6 +189,11 @@
     const slot = $("#preview-slot");
     slot.textContent = "";
     slot.appendChild(paper);
+    const ew = el("div", "preview-env");
+    ew.appendChild(M.buildEnvelope({
+      sender_name: shownFromName(), created_at: new Date().toISOString(), style: Object.assign({}, style)
+    }));
+    slot.appendChild(ew);
   }
 
   function fillFriends(selectedId) {
@@ -172,6 +247,7 @@
     fillFriends(opts.friendId);
     if (reply) { $("#f-friend").hidden = true; updateToNote(); }
     else setTo(opts.friendId ? "friend" : mode.to);
+    setPage(0);
     composeOpen = true;
     $("#compose").classList.add("show");
     body.classList.add("no-scroll");
@@ -261,18 +337,18 @@
     e.preventDefault();
     if (sending) return;
     const msg = $("#f-msg").value.trim();
-    if (!msg) { shake($("#f-msg")); toast("Mektubun boş olamaz.", "err"); return; }
+    if (!msg) { setPage(0); shake($("#f-msg")); toast("Mektubun boş olamaz.", "err"); return; }
     let friendId = null;
     if (!mode.replyTo && mode.to === "friend") {
       friendId = $("#f-friend").value || null;
-      if (!friendId) { toast("Önce bir arkadaş seçmelisin.", "err"); return; }
+      if (!friendId) { setPage(0); toast("Önce bir arkadaş seçmelisin.", "err"); return; }
     }
 
     const letter = {
       sender_name: shownFromName(),
       message: msg.slice(0, C.MAX_MESSAGE || 2000),
       created_at: new Date().toISOString(),
-      style: Object.assign({}, style)
+      style: M.packStyle(style)
     };
     const honey = $("#f-hp").value;
     const replyTo = mode.replyTo, to = mode.to;
@@ -426,7 +502,7 @@
     const ok = await confirmBox(
       ids.length === 1 ? "Mektup silinsin mi?" : ids.length + " mektup silinsin mi?",
       outbox
-        ? "Sadece senin giden kutundan silinir. Karşı tarafa ulaşmış mektup onda kalır."
+        ? "Mektup giden kutundan silinir ve aldığı kişinin kutusundan da anında kalkar. Bu işlem geri alınamaz."
         : "Seçilen mektuplar gelen kutundan kalıcı olarak silinir. Bu işlem geri alınamaz.",
       "Sil"
     );
@@ -615,7 +691,7 @@
     body.appendChild(overlay);
     body.classList.add("no-scroll");
 
-    const st = { overlay: overlay, envWrap: envWrap, env: env, paper: paper, card: card, bar: bar, closing: false, ready: false };
+    const st = { overlay: overlay, envWrap: envWrap, env: env, paper: paper, card: card, bar: bar, letter: letter, closing: false, ready: false, dead: false };
     reader = st;
     markOpened(letter, card);
     overlay.addEventListener("pointerdown", function (e) { if (e.target === overlay) closeReader(); });
@@ -633,18 +709,27 @@
       { transform: "none" }
     ], { duration: 500, easing: "cubic-bezier(0.2,0.9,0.25,1.05)" });
 
-    // 2) kapak acilir, kucuk kagit yukari cikar
-    env.classList.add("open");
-    await sleep(560);
+    if (st.dead) return;
 
-    // 3) kagit buyuyerek okunur hale gelir, zarf asagi kayip kaybolur
+    // 2) kapak acilir
+    env.classList.add("open");
+    await sleep(520);
+    if (st.dead) return;
+
+    // 3) kucuk kagit zarfin cebinden tamamen yukari cikar (on yuzun ARKASINDAN, icinden gecmeden)
+    env.classList.add("out");
+    await sleep(680);
+    if (st.dead) return;
+
+    // 4) buyuk kagit, kucuk kagidin durdugu yerden buyuyerek okunur hale gelir; zarf asagi kayip kaybolur
     const mp = env.querySelector(".env-paper").getBoundingClientRect();
     const pr = paper.getBoundingClientRect();
     const px = mp.left + mp.width / 2 - (pr.left + pr.width / 2);
     const py = mp.top + mp.height / 2 - (pr.top + pr.height / 2);
+    env.classList.add("no-mini");
     await Promise.all([
       anim(paper, [
-        { opacity: 0, transform: "translate(-50%,-50%) translate(" + px + "px," + py + "px) scale(" + (mp.width / pr.width) + ")" },
+        { opacity: 1, transform: "translate(-50%,-50%) translate(" + px + "px," + py + "px) scale(" + (mp.width / pr.width) + ")" },
         { opacity: 1, transform: "translate(-50%,-50%)" }
       ], { duration: 640, easing: "cubic-bezier(0.2,0.9,0.25,1)" }),
       anim(envWrap, [
@@ -652,6 +737,7 @@
         { opacity: 0, transform: "translateY(70px) scale(0.92)" }
       ], { duration: 480, delay: 140, easing: "ease-in" })
     ]);
+    if (st.dead) return;
     paper.style.removeProperty("transform");
     paper.style.opacity = "1";
     st.ready = true;
@@ -664,18 +750,36 @@
     if (!st || st.closing || !st.ready) return;
     st.closing = true;
     st.bar.classList.remove("show");
-    await Promise.all([
-      anim(st.paper, [
-        { opacity: 1, transform: "translate(-50%,-50%)" },
-        { opacity: 0, transform: "translate(-50%,-50%) translateY(50px) scale(0.6)" }
-      ], { duration: 340, easing: "ease-in" }),
-      anim(st.envWrap, [
-        { opacity: 0, transform: "translateY(70px) scale(0.92)" },
-        { opacity: 1, transform: "none" }
-      ], { duration: 340, delay: 80 })
-    ]);
+
+    // 1) zarf geri gelir (kagit hala onun onunde)
+    await anim(st.envWrap, [
+      { opacity: 0, transform: "translateY(70px) scale(0.92)" },
+      { opacity: 1, transform: "none" }
+    ], { duration: 320 });
+    if (st.dead) return;
+
+    // 2) buyuk kagit kucuk kagidin (zarfin ustunde duran) yerine kuculur
+    const mini = st.env.querySelector(".env-paper");
+    const mp = mini.getBoundingClientRect();
+    const pr = st.paper.getBoundingClientRect();
+    const px = mp.left + mp.width / 2 - (pr.left + pr.width / 2);
+    const py = mp.top + mp.height / 2 - (pr.top + pr.height / 2);
+    await anim(st.paper, [
+      { opacity: 1, transform: "translate(-50%,-50%)" },
+      { opacity: 1, transform: "translate(-50%,-50%) translate(" + px + "px," + py + "px) scale(" + (mp.width / pr.width) + ")" }
+    ], { duration: 460, easing: "cubic-bezier(0.5,0,0.25,1)" });
+    if (st.dead) return;
+    st.env.classList.remove("no-mini");
+    st.paper.style.opacity = "0";
+
+    // 3) kagit cebe geri kayar, kapak kapanir
+    st.env.classList.remove("out");
+    await sleep(680);
     st.env.classList.remove("open");
     await sleep(520);
+    if (st.dead) return;
+
+    // 4) zarf kartina geri ucar
     const cardEnv = st.card.isConnected ? st.card.querySelector(".env") : null;
     if (cardEnv) {
       const a = cardEnv.getBoundingClientRect(), b = st.env.getBoundingClientRect();
@@ -686,6 +790,7 @@
         { transform: "translate(" + dx + "px," + dy + "px) scale(" + (a.width / b.width) + ")" }
       ], { duration: 460, easing: "cubic-bezier(0.5,0,0.2,1)" });
     }
+    if (st.dead) return;
     st.card.style.visibility = "";
     st.overlay.classList.remove("show");
     await sleep(300);
@@ -694,9 +799,49 @@
     if (!composeOpen) body.classList.remove("no-scroll");
   }
 
-  // Sunucudan canli olay geldi (account.js cagirir)
-  function onEvent(kind) {
+  // Okunan mektup gonderen tarafindan silindiyse okuma ekrani animasyonsuz kapanir
+  function forceCloseReader() {
+    const st = reader;
+    if (!st) return;
+    st.dead = true;
+    reader = null;
+    st.overlay.classList.remove("show");
+    setTimeout(function () { st.overlay.remove(); }, 320);
+    if (!composeOpen) body.classList.remove("no-scroll");
+  }
+
+  // Gonderen mektubu giden kutusundan silince alici kutusundan canli olarak kalkar
+  function removeLettersLive(ids) {
+    const gone = new Set(ids.map(String));
+    if (reader && reader.letter && gone.has(String(reader.letter.id))) {
+      forceCloseReader();
+      toast("Gönderen bu mektubu sildi.", "ok");
+    }
+    if (tab === "out" || tab === "friends") return;
+    if (!letters.some(function (l) { return gone.has(String(l.id)); })) return;
+    gone.forEach(function (id) { selected.delete(id); });
+    letters = letters.filter(function (l) { return !gone.has(String(l.id)); });
+    $("#mail-total").textContent = String(letters.length);
+    const cards = Array.from(document.querySelectorAll("#letter-grid .card")).filter(function (c) { return gone.has(c.dataset.id); });
+    Promise.all(cards.map(function (c) {
+      return anim(c, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(0.85)" }], { duration: 260 })
+        .then(function () { c.remove(); });
+    })).then(function () {
+      if (!letters.length) { if (selecting) exitSelect(); showEmpty(); }
+      else if (selecting) { if (selected.size === 0) exitSelect(); else updateSelBar(); }
+    });
+  }
+
+  // Sunucudan canli olay geldi (account.js cagirir). row: events satiri (letter_deleted icin ref = silinen mektuplar)
+  function onEvent(kind, row) {
     refreshCounts();
+    if (kind === "letter_deleted") {
+      let ids = row && row.ref;
+      if (typeof ids === "string") ids = ids.replace(/^\{|\}$/g, "").split(",").filter(Boolean);
+      if (Array.isArray(ids) && ids.length) removeLettersLive(ids);
+      else if (!reader && !selecting && !sending && tab !== "friends" && tab !== "out") loadList(tab);
+      return;
+    }
     if (reader || selecting || sending) return;
     if ((kind === "letter" && tab === "direct") || (kind === "random_letter" && tab === "random")) loadList(tab);
   }
@@ -715,6 +860,12 @@
   $("#compose-x").addEventListener("click", closeCompose);
   $("#compose").addEventListener("pointerdown", function (e) { if (e.target === this) closeCompose(); });
   $("#compose-form").addEventListener("submit", onSubmit);
+  document.querySelectorAll("#page-tabs .page-tab").forEach(function (b) {
+    b.addEventListener("click", function () { setPage(Number(b.dataset.page)); });
+  });
+  $("#to-design").addEventListener("click", function () { setPage(1); });
+  $("#to-content").addEventListener("click", function () { setPage(0); });
+  setPage(0);
   document.querySelectorAll("#to-seg .seg-btn").forEach(function (b) {
     b.addEventListener("click", function () { setTo(b.dataset.to); });
   });
@@ -734,5 +885,4 @@
   });
 
   refreshCount();
-  setInterval(refreshCount, 60000);
 })();

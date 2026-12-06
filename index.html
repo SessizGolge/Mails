@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Dancing+Script:wght@500;700&family=Lora:wght@400;600&family=Nunito:wght@400;600;800&family=Patrick+Hand&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="stylesheet" href="css/style.css?v=6">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E✉️%3C/text%3E%3C/svg%3E">
 </head>
@@ -94,25 +94,42 @@
       <div class="compose">
         <div class="compose-preview"><div id="preview-slot"></div></div>
         <form id="compose-form" class="compose-form" autocomplete="off" novalidate>
-          <fieldset id="to-box" class="to-box">
-            <legend>Kime</legend>
-            <div class="seg" id="to-seg" role="radiogroup" aria-label="Alıcı türü">
-              <button class="seg-btn" type="button" role="radio" data-to="random" aria-checked="true">🎲 Rastgele biri</button>
-              <button class="seg-btn" type="button" role="radio" data-to="friend" aria-checked="false">👥 Arkadaşıma</button>
+          <!-- İki sayfa: İçerik / Tasarım (kaydırmalı geçiş) -->
+          <div class="page-tabs" id="page-tabs" role="tablist" aria-label="Mektup bölümleri" data-page="0">
+            <span class="page-ind" aria-hidden="true"></span>
+            <button class="page-tab" type="button" role="tab" id="pt-0" data-page="0" aria-selected="true" aria-controls="pg-0">✍️ İçerik</button>
+            <button class="page-tab" type="button" role="tab" id="pt-1" data-page="1" aria-selected="false" aria-controls="pg-1">🎨 Tasarım</button>
+          </div>
+          <div class="pages-view">
+            <div class="pages-track" id="pages-track">
+              <section class="page" id="pg-0" role="tabpanel" aria-labelledby="pt-0">
+                <fieldset id="to-box" class="to-box">
+                  <legend>Kime</legend>
+                  <div class="seg" id="to-seg" role="radiogroup" aria-label="Alıcı türü">
+                    <button class="seg-btn" type="button" role="radio" data-to="random" aria-checked="true">🎲 Rastgele biri</button>
+                    <button class="seg-btn" type="button" role="radio" data-to="friend" aria-checked="false">👥 Arkadaşıma</button>
+                  </div>
+                  <select id="f-friend" class="field" hidden aria-label="Arkadaş seç"></select>
+                  <p id="to-note" class="hint"></p>
+                </fieldset>
+                <label>Mektubun
+                  <textarea id="f-msg" class="field" maxlength="2000" placeholder="İçinden geleni yaz…" required></textarea>
+                  <small id="f-count">0 / 2000</small>
+                </label>
+                <input class="hp" id="f-hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+                <button class="btn page-next" id="to-design" type="button">🎨 Tasarıma geç →</button>
+              </section>
+              <section class="page" id="pg-1" role="tabpanel" aria-labelledby="pt-1" aria-hidden="true">
+                <fieldset><legend>Kağıt</legend><div class="opts" id="o-paper" role="radiogroup" aria-label="Kağıt rengi"></div></fieldset>
+                <fieldset><legend>Mürekkep</legend><div class="opts" id="o-ink" role="radiogroup" aria-label="Yazı rengi"></div></fieldset>
+                <fieldset><legend>Zarf</legend><div class="opts" id="o-env" role="radiogroup" aria-label="Zarf rengi"></div></fieldset>
+                <fieldset><legend>Yazı tipi</legend><div class="opts" id="o-font" role="radiogroup" aria-label="Yazı tipi"></div></fieldset>
+                <fieldset><legend>Mühür</legend><div class="opts" id="o-stamp" role="radiogroup" aria-label="Mühür"></div></fieldset>
+                <fieldset><legend>Çerçeve</legend><div class="opts" id="o-border" role="radiogroup" aria-label="Çerçeve"></div></fieldset>
+                <button class="btn page-next" id="to-content" type="button">← İçeriğe dön</button>
+              </section>
             </div>
-            <select id="f-friend" class="field" hidden aria-label="Arkadaş seç"></select>
-            <p id="to-note" class="hint"></p>
-          </fieldset>
-          <label>Mektubun
-            <textarea id="f-msg" class="field" maxlength="2000" placeholder="İçinden geleni yaz…" required></textarea>
-            <small id="f-count">0 / 2000</small>
-          </label>
-          <input class="hp" id="f-hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-          <fieldset><legend>Kağıt</legend><div class="opts" id="o-paper" role="radiogroup" aria-label="Kağıt rengi"></div></fieldset>
-          <fieldset><legend>Mürekkep</legend><div class="opts" id="o-ink" role="radiogroup" aria-label="Yazı rengi"></div></fieldset>
-          <fieldset><legend>Yazı tipi</legend><div class="opts" id="o-font" role="radiogroup" aria-label="Yazı tipi"></div></fieldset>
-          <fieldset><legend>Mühür</legend><div class="opts" id="o-stamp" role="radiogroup" aria-label="Mühür"></div></fieldset>
-          <fieldset><legend>Çerçeve</legend><div class="opts" id="o-border" role="radiogroup" aria-label="Çerçeve"></div></fieldset>
+          </div>
           <button id="send-btn" class="btn btn-primary btn-lg" type="submit">Mektubu gönder ✈</button>
         </form>
       </div>

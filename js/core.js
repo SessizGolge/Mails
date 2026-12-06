@@ -44,13 +44,45 @@
     klasik:{ label: "Klasik",    css: "'Lora', Georgia, serif",                  fs: 0.95 },
     rahat: { label: "Rahat",     css: "'Patrick Hand', 'Comic Sans MS', cursive", fs: 1.05 }
   };
+  // Zarf renkleri: "auto" = kagidin renginden gelir; digerleri hazir renkler. Palet icin ec (ozel renk).
+  const ENVS = {
+    auto:    { label: "Kağıda uyumlu", color: null },
+    kirmizi: { label: "Kırmızı", color: "#b3262f" },
+    mavi:    { label: "Mavi",    color: "#3a6db5" },
+    cam:     { label: "Çam",     color: "#1f6b4a" },
+    gul:     { label: "Gül",     color: "#c8426b" },
+    altin:   { label: "Altın",   color: "#a8741b" },
+    mor:     { label: "Mor",     color: "#5a3fa0" },
+    kahve:   { label: "Kahve",   color: "#6b4423" },
+    gri:     { label: "Gri",     color: "#4b5160" }
+  };
   const STAMPS = ["❄️", "🎄", "⭐", "❤️", "🔔", "🎁", "⛄", "🦌"];
   const BORDERS = { yok: "Düz", seker: "Şeker", altin: "Altın", isik: "Işıklar" };
-  const DEFAULT_STYLE = { paper: "krem", ink: "auto", font: "el", stamp: "❄️", border: "yok" };
+  // pc / ic / ec: paletten secilen ozel renkler (kagit / murekkep / zarf). Bos = hazir renk kullanilir.
+  const DEFAULT_STYLE = { paper: "krem", ink: "auto", font: "el", stamp: "❄️", border: "yok", env: "auto", pc: "", ic: "", ec: "" };
+  const HEX_RE = /^#[0-9a-f]{6}$/i;
+
+  // ---------- Renk yardimcilari ----------
+  function hexToRgb(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+  function rgbToHex(r) {
+    return "#" + r.map(function (v) { return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0"); }).join("");
+  }
+  function mix(a, b, t) {
+    const x = hexToRgb(a), y = hexToRgb(b);
+    return rgbToHex([x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t]);
+  }
+  function lum(h) {
+    const c = hexToRgb(h).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
 
   function normStyle(raw) {
     const s = Object.assign({}, DEFAULT_STYLE);
     if (raw && typeof raw === "object") {
+      if (typeof raw.env === "string" && Object.prototype.hasOwnProperty.call(ENVS, raw.env)) s.env = raw.env;
+      ["pc", "ic", "ec"].forEach(function (k) {
+        if (typeof raw[k] === "string" && HEX_RE.test(raw[k])) s[k] = raw[k].toLowerCase();
+      });
       if (typeof raw.paper === "string" && Object.prototype.hasOwnProperty.call(PAPERS, raw.paper)) s.paper = raw.paper;
       if (typeof raw.ink === "string" && Object.prototype.hasOwnProperty.call(INKS, raw.ink)) s.ink = raw.ink;
       if (typeof raw.font === "string" && Object.prototype.hasOwnProperty.call(FONTS, raw.font)) s.font = raw.font;
@@ -58,6 +90,12 @@
       if (STAMPS.indexOf(raw.stamp) !== -1) s.stamp = raw.stamp;
     }
     return s;
+  }
+  // Sunucuya giden hali: bos ozel renkler atilir (kucuk kalir).
+  function packStyle(st) {
+    const n = normStyle(st), o = {};
+    Object.keys(n).forEach(function (k) { if (n[k] !== "") o[k] = n[k]; });
+    return o;
   }
 
   // ---------- Yardimcilar ----------
@@ -108,15 +146,24 @@
 
   function applyTheme(node, st) {
     const P = PAPERS[st.paper], F = FONTS[st.font];
-    node.style.setProperty("--paper", P.paper);
-    node.style.setProperty("--paper2", P.paper2);
-    node.style.setProperty("--ink", INKS[st.ink].color || P.ink);
+    const paper = st.pc || P.paper;
+    const paper2 = st.pc ? mix(st.pc, "#000000", 0.13) : P.paper2;
+    // murekkep: paletteki renk > hazir renk > kagidin rengine gore okunur renk
+    const autoInk = st.pc ? (lum(st.pc) > 0.4 ? "#2b2118" : "#f4ecd0") : P.ink;
+    const ink = st.ic || INKS[st.ink].color || autoInk;
+    // zarf: paletteki renk > hazir zarf rengi > kagida uyumlu
+    const base = st.ec || ENVS[st.env].color;
+    let env = P.env, dark = P.envDark, light = P.envLight;
+    if (base) { env = base; dark = mix(base, "#000000", 0.3); light = mix(base, "#ffffff", 0.2); }
+    node.style.setProperty("--paper", paper);
+    node.style.setProperty("--paper2", paper2);
+    node.style.setProperty("--ink", ink);
     node.style.setProperty("--paper-font", F.css);
     node.style.setProperty("--fs", String(F.fs));
-    node.style.setProperty("--env", P.env);
-    node.style.setProperty("--env-dark", P.envDark);
-    node.style.setProperty("--env-light", P.envLight);
-    node.style.setProperty("--mini-paper", P.paper);
+    node.style.setProperty("--env", env);
+    node.style.setProperty("--env-dark", dark);
+    node.style.setProperty("--env-light", light);
+    node.style.setProperty("--mini-paper", paper);
   }
 
   // ---------- Kagit: ad, mesaj, kosede tarih ----------
@@ -227,8 +274,8 @@
 
   window.Mails = {
     C: C, RM: RM, sb: sb, configured: configured,
-    PAPERS: PAPERS, INKS: INKS, FONTS: FONTS, STAMPS: STAMPS, BORDERS: BORDERS,
-    DEFAULT_STYLE: DEFAULT_STYLE, normStyle: normStyle,
+    PAPERS: PAPERS, INKS: INKS, FONTS: FONTS, ENVS: ENVS, STAMPS: STAMPS, BORDERS: BORDERS,
+    DEFAULT_STYLE: DEFAULT_STYLE, normStyle: normStyle, packStyle: packStyle, mix: mix,
     el: el, fmtDate: fmtDate, fmtShort: fmtShort, sleep: sleep, anim: anim, toast: toast,
     buildPaper: buildPaper, buildEnvelope: buildEnvelope,
     fetchCount: fetchCount, redirectBase: redirectBase, storage: safeStorage,

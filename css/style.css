@@ -616,3 +616,54 @@ button.who-chip:hover { transform: translateY(-2px); background: rgba(40, 56, 11
   .friends-panel { padding: 14px 14px 24px; }
   .fp-actions { width: 100%; justify-content: flex-end; }
 }
+
+/* ---------- Yazma penceresi: Icerik / Tasarim sayfalari (kaydirmali gecis) ---------- */
+.page-tabs {
+  position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid var(--glass-b);
+}
+.page-ind {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px;
+  background: rgba(255, 207, 92, 0.2); box-shadow: inset 0 0 0 1.5px var(--gold);
+  transition: transform 0.5s cubic-bezier(0.3, 1.15, 0.4, 1);
+}
+.page-tabs[data-page="1"] .page-ind { transform: translateX(100%); }
+.page-tab {
+  position: relative; z-index: 1; padding: 10px 8px; border: 0; background: none; color: #fff; cursor: pointer;
+  font: inherit; font-weight: 800; border-radius: 999px; opacity: 0.65; transition: opacity 0.25s;
+}
+.page-tab[aria-selected="true"] { opacity: 1; }
+.page-tab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.pages-view { overflow: hidden; padding: 6px; margin: -6px; }
+.pages-track {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 100%; align-items: start;
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.compose-form[data-page="1"] .pages-track { transform: translateX(-100%); }
+.page { display: grid; gap: 14px; min-width: 0; transition: opacity 0.35s; }
+.page[aria-hidden="true"] {
+  opacity: 0; visibility: hidden; max-height: 0; overflow: hidden;
+  transition: opacity 0.3s, visibility 0s 0.5s, max-height 0s 0.5s;
+}
+.page-next { justify-self: stretch; }
+
+/* paletten ozel renk secici */
+.opt.opt-custom, .opt.opt-custom[aria-checked="true"] {
+  position: relative; width: 38px; height: 38px; border-radius: 50%; cursor: pointer;
+  background: conic-gradient(#ff4d4d, #ffd24d, #5aff7a, #4dd2ff, #7a5aff, #ff4dd2, #ff4d4d);
+}
+.opt-custom::after {
+  content: "+"; position: absolute; inset: 5px; border-radius: 50%; display: grid; place-items: center; pointer-events: none;
+  background: rgba(10, 14, 40, 0.8); color: #fff; font-weight: 900; font-size: 1.1rem; line-height: 1;
+}
+.opt-custom[aria-checked="true"]::after { content: ""; inset: 6px; background: var(--c, #fff); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55); }
+.opt-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.opt-env { width: 34px; height: 34px; border-radius: 50%; }
+
+/* tasarim sayfasinda zarf onizlemesi */
+.preview-env { display: none; width: min(230px, 62%); margin: 26px auto 8px; }
+#compose-panel[data-page="1"] .preview-env { display: block; }
+
+/* ---------- Mektup acilisi: kucuk kagit once zarftan tamamen cikar ---------- */
+.env.open.out .env-paper { transform: translateY(-88%); transition-duration: 0.65s; }

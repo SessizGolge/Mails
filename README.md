@@ -12,7 +12,10 @@ arkadaşlarına ya da rastgele biriyle eşleşerek mektup yazar.
   Arkadaşlar arasında anonimlik yoktur.
 - **Profil ayarları:** fotoğraf, kullanıcı adı, Instagram/TikTok, **Anonim** (arkadaş olmayanlara anonim görünür),
   **Bildirimler** (varsayılan kapalı; açıkken site kapalıyken bile Web Push ile gelir).
-- Mektup stilleri: kağıt, mürekkep, yazı tipi, mühür, çerçeve.
+- Mektup yazma penceresi iki sayfalı: **İçerik** / **Tasarım** (kaydırmalı geçiş).
+- Mektup stilleri: kağıt, mürekkep, **zarf rengi**, yazı tipi, mühür, çerçeve. Kağıt / mürekkep / zarf renkleri
+  hazır renklerden ya da **renk paletinden** (ozel renk) seçilebilir.
+- Giden kutusundan silinen mektup, alıcının kutusundan da **canlı** olarak kalkar (gelen kutusundan silmek sadece kendi kopyanı gizler).
 
 ## Kurulum
 
@@ -28,7 +31,7 @@ arkadaşlarına ya da rastgele biriyle eşleşerek mektup yazar.
 - Kurulum / güncelleme: `node tools/push-setup.mjs` (secret'ları yazar, `push` Edge Function'ını deploy eder, `push_config`'i doldurur).
 - Akış: mektup/istek olayı `events`'e düşer → tetikleyici (pg_net) Edge Function'ı çağırır → cihazlara şifreli push gider.
   Bildirimde kimlik bilgisi yoktur; sadece "yeni mektup / rastgele mektup / arkadaşlık isteği" metni gösterilir.
-- Test: `node tools/supabase-sql.mjs supabase/tests/push.sql` (ayrıca `counter.sql`: canlı sayaç). Profil ayarlarında "Test bildirimi gönder" düğmesi de var.
+- Test: `node tools/supabase-sql.mjs supabase/tests/push.sql` (ayrıca `counter.sql`: canlı sayaç, `delete.sql`: giden kutusundan silme). Profil ayarlarında "Test bildirimi gönder" düğmesi de var.
 - iPhone: Safari'de siteyi **Ana Ekrana ekle** yapıp oradan açmak gerekir (iOS 16.4+).
 
 ### 2) Google ile giriş

@@ -574,11 +574,11 @@
     } catch (e) { /* bazi mobil tarayicilar yalniz service worker ile destekler */ }
   }
 
-  function onEvent(kind) {
+  function onEvent(kind, row) {
     const t = EVENT_TEXT[kind];
     if (t && !document.hidden) toast(t[0], "ok");
     systemNotify(kind);
-    M.mailbox.onEvent(kind);
+    M.mailbox.onEvent(kind, row);
     if (kind === "friend_request" || kind === "friend_accept") {
       loadFriends();
       if (M.mailbox.getTab() === "friends") renderFriends();
@@ -591,10 +591,23 @@
       channel = sb.channel("events-" + S.uid).on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "events", filter: "user_id=eq." + S.uid },
-        function (payload) { onEvent(payload.new && payload.new.kind); }
+        function (payload) { onEvent(payload.new && payload.new.kind, payload.new); }
       ).subscribe();
     } catch (e) { console.warn("canli olaylar kapali", e); }
   }
+
+  // Telefonda sekme arka plana inince canli baglanti kopabilir: gorunur olunca kontrol et, kopmussa yeniden kur.
+  function wake() {
+    if (document.hidden || !S.uid || !S.profile) return;
+    M.mailbox.refreshCounts();
+    if (channel && channel.state === "joined") return;
+    if (channel) { const old = channel; channel = null; try { sb.removeChannel(old); } catch (e) { /* yok say */ } }
+    subscribe();
+    M.mailbox.reload();      // kopukken kacan mektuplar/silmeler listeye yansisin
+  }
+  document.addEventListener("visibilitychange", wake);
+  window.addEventListener("online", wake);
+  window.addEventListener("pageshow", wake);
 
   // =================================================================
   //  BASLAT
