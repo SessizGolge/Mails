@@ -418,3 +418,48 @@ textarea.field { resize: vertical; min-height: 140px; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+
+/* ---------- Secim modu (uzun bas -> coklu sec -> sil) ---------- */
+.card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.sel-check {
+  position: absolute; top: -10px; left: -10px; z-index: 9; width: 26px; height: 26px; border-radius: 50%;
+  display: none; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 800; line-height: 1; color: transparent;
+  background: rgba(14, 22, 52, 0.75); border: 2px solid rgba(255, 255, 255, 0.7);
+  transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.mailbox.selecting .sel-check { display: flex; }
+.card.selected { outline: 3px solid var(--gold); outline-offset: 6px; }
+.card.selected .sel-check { background: var(--gold); border-color: var(--gold); color: #3b2a08; transform: scale(1.12); }
+
+.sel-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+  margin: 12px 22px 0; padding: 8px 10px; border-radius: 16px;
+  background: var(--glass-strong); border: 1px solid var(--glass-b);
+}
+.sel-count { flex: 1; min-width: 80px; font-weight: 800; }
+.sel-btn {
+  border: 0; border-radius: 999px; padding: 9px 16px; min-height: 40px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.12); color: #fff; font-weight: 800;
+  transition: background 0.2s, opacity 0.2s;
+}
+.sel-btn:hover { background: rgba(255, 255, 255, 0.22); }
+.sel-btn.danger { background: linear-gradient(135deg, #e5484f, #b3262f); }
+.sel-btn[disabled] { opacity: 0.45; cursor: default; }
+
+.confirm-back {
+  position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: rgba(3, 7, 22, 0.7);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  opacity: 0; transition: opacity 0.2s;
+}
+.confirm-back.show { opacity: 1; }
+.confirm-box {
+  width: min(420px, 100%); padding: 22px; border-radius: 22px; text-align: center;
+  background: var(--glass-strong); border: 1px solid var(--glass-b); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.confirm-box h3 { margin: 0 0 6px; font-family: var(--font-title); font-size: 1.8rem; }
+.confirm-box p { margin: 0 0 18px; opacity: 0.9; }
+.confirm-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.btn-danger { background: linear-gradient(135deg, #e5484f, #b3262f); border-color: rgba(255, 255, 255, 0.3); }

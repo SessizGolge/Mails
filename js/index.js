@@ -242,6 +242,138 @@
   // =================================================================
   let letters = [], reader = null, channel = null;
 
+  // ---------- Secim modu (uzun bas -> coklu sec -> sil) ----------
+  let selecting = false, suppressClick = false;
+  const selected = new Set();
+
+  function updateSelBar() {
+    $("#sel-count").textContent = selected.size + " seçili";
+    $("#sel-del").disabled = selected.size === 0;
+    $("#sel-all").textContent = (letters.length && selected.size === letters.length) ? "Seçimi kaldır" : "Tümünü seç";
+  }
+  function enterSelect() {
+    selecting = true; selected.clear();
+    $("#mailbox").classList.add("selecting");
+    $("#sel-bar").hidden = false;
+    updateSelBar();
+  }
+  function exitSelect() {
+    selecting = false; selected.clear();
+    $("#mailbox").classList.remove("selecting");
+    $("#sel-bar").hidden = true;
+    document.querySelectorAll("#letter-grid .card.selected").forEach(function (c) {
+      c.classList.remove("selected"); c.setAttribute("aria-pressed", "false");
+    });
+  }
+  function toggleSelect(id, card, force) {
+    const on = force != null ? force : !selected.has(id);
+    if (on) selected.add(id); else selected.delete(id);
+    card.classList.toggle("selected", on);
+    card.setAttribute("aria-pressed", on ? "true" : "false");
+    if (selecting && selected.size === 0) { exitSelect(); return; }
+    updateSelBar();
+  }
+  function selectAllToggle() {
+    const cards = Array.from(document.querySelectorAll("#letter-grid .card"));
+    const all = cards.length > 0 && selected.size === cards.length;
+    if (all) { exitSelect(); return; }
+    cards.forEach(function (c) { toggleSelect(c.dataset.id, c, true); });
+  }
+
+  // Uzun basma: ~0.5 sn basili tutunca secim modu acilir (kaydirirsan iptal olur).
+  function attachPress(card, id) {
+    let timer = null, sx = 0, sy = 0;
+    function cancel() { if (timer) { clearTimeout(timer); timer = null; } }
+    card.addEventListener("pointerdown", function (e) {
+      if (e.button != null && e.button !== 0) return;
+      sx = e.clientX; sy = e.clientY; cancel();
+      timer = setTimeout(function () {
+        timer = null; suppressClick = true;
+        if (!selecting) enterSelect();
+        toggleSelect(id, card, true);
+        try { if (navigator.vibrate) navigator.vibrate(18); } catch (err) { /* yok say */ }
+      }, 500);
+    });
+    card.addEventListener("pointermove", function (e) {
+      if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel();
+    });
+    card.addEventListener("pointerup", function () {
+      cancel();
+      if (suppressClick) setTimeout(function () { suppressClick = false; }, 350);
+    });
+    card.addEventListener("pointercancel", function () { cancel(); suppressClick = false; });
+    card.addEventListener("pointerleave", cancel);
+    card.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  }
+
+  // Sayfa icinde onay penceresi (confirm() yerine; mobilde engellenmez)
+  function confirmBox(title, text, okLabel) {
+    return new Promise(function (resolve) {
+      const back = el("div", "confirm-back");
+      back.setAttribute("role", "alertdialog");
+      back.setAttribute("aria-modal", "true");
+      const box = el("div", "confirm-box");
+      box.appendChild(el("h3", "", title));
+      box.appendChild(el("p", "", text));
+      const row = el("div", "confirm-row");
+      const no = el("button", "btn", "Vazgeç"); no.type = "button";
+      const yes = el("button", "btn btn-danger", okLabel); yes.type = "button";
+      row.append(no, yes); box.appendChild(row); back.appendChild(box);
+      function done(v) { document.removeEventListener("keydown", onKey, true); back.remove(); resolve(v); }
+      function onKey(e) { if (e.key === "Escape") { e.stopPropagation(); done(false); } }
+      no.addEventListener("click", function () { done(false); });
+      yes.addEventListener("click", function () { done(true); });
+      back.addEventListener("pointerdown", function (e) { if (e.target === back) done(false); });
+      document.addEventListener("keydown", onKey, true);
+      body.appendChild(back);
+      requestAnimationFrame(function () { back.classList.add("show"); });
+      no.focus();
+    });
+  }
+
+  async function deleteSelected() {
+    const ids = Array.from(selected);
+    if (!ids.length || !sb) return;
+    const ok = await confirmBox(
+      ids.length === 1 ? "Mektup silinsin mi?" : ids.length + " mektup silinsin mi?",
+      "Seçilen mektuplar kalıcı olarak silinir. Bu işlem geri alınamaz.",
+      "Sil"
+    );
+    if (!ok) return;
+    $("#sel-del").disabled = true;
+    let r;
+    try { r = await sb.from("letters").delete().in("id", ids).select("id"); }
+    catch (err) { r = { error: err }; }
+    if (r.error) {
+      console.error(r.error);
+      toast("Silinemedi, tekrar dene.", "err");
+      updateSelBar();
+      return;
+    }
+    const gone = new Set((r.data || []).map(function (x) { return x.id; }));
+    if (gone.size === 0) {
+      toast("Silme yetkisi yok. Supabase'de schema.sql güncel mi?", "err");
+      updateSelBar();
+      return;
+    }
+    // kartlari animasyonla kaldir
+    const removing = Array.from(document.querySelectorAll("#letter-grid .card")).filter(function (c) { return gone.has(c.dataset.id); });
+    await Promise.all(removing.map(function (c) {
+      return anim(c, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(0.85)" }], { duration: 260 })
+        .then(function () { c.remove(); });
+    }));
+    letters = letters.filter(function (l) { return !gone.has(l.id); });
+    exitSelect();
+    $("#mail-total").textContent = String(letters.length);
+    if (!letters.length) {
+      const grid = $("#letter-grid");
+      grid.textContent = "";
+      grid.appendChild(emptyBox("❄️", "Henüz mektup yok. Kar yağmaya devam ediyor…"));
+    }
+    toast(gone.size === ids.length ? gone.size + " mektup silindi" : gone.size + " / " + ids.length + " mektup silinebildi", gone.size === ids.length ? "ok" : "err");
+    refreshCount();
+  }
+
   function markSeen(id, card) {
     seen.add(id); saveSeen();
     const d = card && card.querySelector(".new-dot");
@@ -254,12 +386,23 @@
     card.setAttribute("role", "button");
     card.setAttribute("aria-label", letter.sender_name + " mektubunu aç");
     card.style.setProperty("--i", String(Math.min(i, 14)));
+    card.dataset.id = letter.id;
+    card.setAttribute("aria-pressed", "false");
+    card.appendChild(el("span", "sel-check", "✓"));
     card.appendChild(M.buildEnvelope(letter));
     if (!seen.has(letter.id)) card.appendChild(el("span", "new-dot"));
-    card.addEventListener("click", function () { openReader(letter, card); });
-    card.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openReader(letter, card); }
+    function activate() {
+      if (selecting) toggleSelect(letter.id, card);
+      else openReader(letter, card);
+    }
+    card.addEventListener("click", function (e) {
+      if (suppressClick) { suppressClick = false; e.preventDefault(); return; }
+      activate();
     });
+    card.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); activate(); }
+    });
+    attachPress(card, letter.id);
     return card;
   }
 
@@ -271,6 +414,7 @@
   }
 
   function renderLetters() {
+    if (selecting) exitSelect();
     const grid = $("#letter-grid");
     grid.textContent = "";
     $("#mail-total").textContent = String(letters.length);
@@ -421,6 +565,12 @@
     $("#mailbox").hidden = false;
     await loadLetters();
     subscribe();
+    try {
+      if (letters.length && !store.getItem("mails_hint")) {
+        store.setItem("mails_hint", "1");
+        setTimeout(function () { toast("İpucu: bir mektuba uzun basarak seçebilir ve silebilirsin.", "ok"); }, 1200);
+      }
+    } catch (e) { /* yok say */ }
   }
 
   async function initAuth() {
@@ -455,9 +605,12 @@
     try { await sb.auth.signOut(); } catch (e) { /* yok say */ }
     window.location.reload();
   });
+  $("#sel-cancel").addEventListener("click", exitSelect);
+  $("#sel-all").addEventListener("click", selectAllToggle);
+  $("#sel-del").addEventListener("click", deleteSelected);
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
-    if (reader) closeReader(); else if (composeOpen) closeCompose();
+    if (reader) closeReader(); else if (composeOpen) closeCompose(); else if (selecting) exitSelect();
   });
 
   refreshCount();

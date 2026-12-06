@@ -68,6 +68,13 @@
           <h2>Gelen mektuplar</h2>
           <span id="mail-total" class="pill">0</span>
         </div>
+        <!-- Seçim modu: bir mektuba uzun basınca açılır -->
+        <div id="sel-bar" class="sel-bar" hidden>
+          <button id="sel-cancel" class="sel-btn" type="button" aria-label="Seçimi bitir">✕</button>
+          <span id="sel-count" class="sel-count" aria-live="polite">0 seçili</span>
+          <button id="sel-all" class="sel-btn" type="button">Tümünü seç</button>
+          <button id="sel-del" class="sel-btn danger" type="button" disabled>Sil</button>
+        </div>
         <div id="letter-grid" class="mailbox-scroll"></div>
       </section>
     </div>

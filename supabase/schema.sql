@@ -61,6 +61,8 @@ revoke all on public.letters from anon, authenticated;
 -- Sadece 3 sutuna yazilabilir: id / created_at istemciden degistirilemez.
 grant insert (sender_name, message, style) on public.letters to anon, authenticated;
 grant select on public.letters to authenticated;
+-- Silme sadece giris yapmis kullanicilara acik; asil kontrol asagidaki policy (sadece yazarlar).
+grant delete on public.letters to authenticated;
 
 drop policy if exists "herkes mektup yazabilir" on public.letters;
 create policy "herkes mektup yazabilir"
@@ -71,6 +73,12 @@ create policy "herkes mektup yazabilir"
 drop policy if exists "sadece yazarlar okuyabilir" on public.letters;
 create policy "sadece yazarlar okuyabilir"
   on public.letters for select
+  to authenticated
+  using (public.is_author());
+
+drop policy if exists "sadece yazarlar silebilir" on public.letters;
+create policy "sadece yazarlar silebilir"
+  on public.letters for delete
   to authenticated
   using (public.is_author());
 
