@@ -89,7 +89,6 @@
       top.push([x + Math.sin(u * 9 + ph2) * S * 0.03, yb - Math.max(hh, S * 0.05)]);
     }
     g.save();
-    if ("filter" in g) g.filter = "blur(" + Math.max(2, Math.round(S * 0.011)) + "px)";
     g.globalCompositeOperation = "lighter";
     for (let i = 0; i <= steps; i++) {
       const b = bottom[i], t = top[i];
@@ -521,7 +520,7 @@
 
   // ================== sahne ==================
   function drawScene() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = 1; // tablet/telefonda hafiza ve isi icin 1:1 yeterli (CSS ile buyur, yumusar)
     const w = window.innerWidth, h = window.innerHeight, S = Math.min(w, h), portrait = h > w;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     const g = canvas.getContext("2d");
@@ -537,8 +536,18 @@
     milkyWay(g, w, h, S, R, portrait);
     stars(g, w, h, S, R, h * 0.62);
 
-    auroraRibbon(g, w, h, S, { seed: 11, y: 0.31, amp: 0.045, hgt: 0.46, c0: "70,255,185", c1: "150,110,255", alpha: 0.30 });
-    auroraRibbon(g, w, h, S, { seed: 23, y: 0.22, amp: 0.035, hgt: 0.30, c0: "110,230,255", c1: "190,120,255", alpha: 0.20 });
+    // aurora: 1/4 boyutlu ara tuvalde cizilir, buyutulunca kendiliginden yumusar (filtre yok)
+    const aw = Math.ceil(w / 4), ah = Math.ceil(h / 4), ac = document.createElement("canvas");
+    ac.width = aw; ac.height = ah;
+    const a2 = ac.getContext("2d");
+    a2.scale(aw / w, ah / h);
+    auroraRibbon(a2, w, h, S, { seed: 11, y: 0.31, amp: 0.045, hgt: 0.46, c0: "70,255,185", c1: "150,110,255", alpha: 0.30 });
+    auroraRibbon(a2, w, h, S, { seed: 23, y: 0.22, amp: 0.035, hgt: 0.30, c0: "110,230,255", c1: "190,120,255", alpha: 0.20 });
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    g.drawImage(ac, 0, 0, w, h);
+    g.restore();
 
     shootingStar(g, w * (portrait ? 0.34 : 0.3), h * 0.13, S * 0.2);
     moon(g, w * (portrait ? 0.74 : 0.8), h * 0.17, S * 0.07, R);
@@ -622,7 +631,6 @@
     }, 150);
   }
 
-  drawScene();
   pickImage();
   window.addEventListener("resize", onResize);
   if (portraitMQ.addEventListener) portraitMQ.addEventListener("change", pickImage);
