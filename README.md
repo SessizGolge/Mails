@@ -37,7 +37,7 @@ arkadaşlarına ya da rastgele biriyle eşleşerek mektup yazar.
 ### 2) Google ile giriş
 1. Google Cloud Console → OAuth client ID (Web). Redirect URI: `https://<PROJE-REF>.supabase.co/auth/v1/callback`
 2. Supabase → Authentication → Providers → Google → Client ID/Secret.
-3. Authentication → URL Configuration: Site URL `https://sessizgolge.github.io/Mails/`, aynı adres Redirect URLs'e de eklenir.
+3. Authentication → URL Configuration: Site URL `https://christmas.straylab.site/`, aynı adres Redirect URLs'e de eklenir.
 
 ### 3) GitHub Pages
 Repo → Settings → Pages → Source: `main` / `(root)`.
